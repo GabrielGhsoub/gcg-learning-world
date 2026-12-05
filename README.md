@@ -2,6 +2,8 @@
 
 An R&D concept for Ghoussoub Consulting Group: a small blocky island students walk around, with portals into three short science scenes.
 
+**Play it:** https://gabrielghsoub.github.io/gcg-learning-world/
+
 - **The Solar System** (physics, maths): fly to every planet, compare sizes and gravity, weigh yourself and drop a ball on other worlds, check Kepler's third law.
 - **Inside an Atom** (chemistry, physics): add protons, neutrons and electrons, watch the element, isotope, charge and shells change, fill in a periodic table.
 - **Inside a Cell** (biology): explore a cut-away animal cell, find its parts, put the protein pathway in order.
