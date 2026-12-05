@@ -1,0 +1,10 @@
+node_modules
+dist
+.DS_Store
+*.log
+.claude
+.claudeignore
+CLAUDE.md
+AGENTS.md
+captures-tmp
+media
