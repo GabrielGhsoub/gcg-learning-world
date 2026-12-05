@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#07075b" />
+    <meta name="description" content="GCG Learning World: walk a blocky island and step through portals into the Solar System, an atom and a cell. A concept by Ghoussoub Consulting Group." />
+    <title>GCG Learning World</title>
+    <link rel="icon" type="image/png" href="./img/favicon.png" />
+    <link rel="preload" href="./fonts/NunitoSans-800.woff" as="font" type="font/woff" crossorigin />
+    <link rel="preload" href="./fonts/Roboto-400.woff" as="font" type="font/woff" crossorigin />
+  </head>
+  <body>
+    <div id="app">
+      <canvas
+        id="scene"
+        tabindex="0"
+        role="application"
+        aria-roledescription="3D world"
+        aria-label="GCG Learning World. Use W A S D or the arrow keys to move, left and right arrows to turn, E to enter a portal, M for the travel menu, H for help."
+      ></canvas>
+      <div id="labels" aria-hidden="true"></div>
+      <header id="hud"></header>
+      <div id="prompt" role="status" hidden></div>
+      <div id="touch" aria-hidden="true"></div>
+      <aside id="panel" hidden></aside>
+      <div id="toasts" aria-live="polite" aria-atomic="false"></div>
+      <div id="live" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+      <div id="transition" hidden></div>
+      <div id="modal-root"></div>
+    </div>
+
+    <div id="loader" role="status" aria-live="polite">
+      <img src="./img/gcg-mark-white.png" alt="" width="72" height="72" />
+      <p class="loader-title">GCG Learning World</p>
+      <p class="loader-sub" id="loader-msg">Building the island…</p>
+      <noscript><p class="loader-sub">This demo needs JavaScript and WebGL.</p></noscript>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
