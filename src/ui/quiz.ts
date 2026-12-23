@@ -4,6 +4,7 @@ import { ICON, badgeSvg } from './icons';
 import { progress, BADGES, type SceneId } from '../core/progress';
 import { QUIZ_PASS } from '../core/ids';
 import { shuffle } from '../core/util';
+import { t } from '../core/i18n';
 
 export interface Question {
   q: string;
@@ -22,13 +23,20 @@ export function mountQuiz(root: HTMLElement, scene: SceneId, questions: Question
     const box = el(
       'div',
       {},
-      `<h3>Quick quiz</h3>
-       <p class="muted">${questions.length} questions. Each answer comes with a short explanation. Score ${QUIZ_PASS} or more to earn <b>${badge.name}</b>.</p>
+      `<h3>${t('Quick quiz', 'Quiz rapide')}</h3>
+       <p class="muted">${t(
+         `${questions.length} questions. Each answer comes with a short explanation. Score ${QUIZ_PASS} or more to earn <b>${badge.name}</b>.`,
+         `${questions.length} questions. Chaque réponse est suivie d’une courte explication. Obtenez au moins ${QUIZ_PASS} pour gagner le badge <b>${badge.name}</b>.`,
+       )}</p>
        <div class="card row" style="gap:14px">${badgeSvg(badge.id, 52)}<div><b class="ui" style="color:#fff">${badge.name}</b><br><span class="small muted">${
-         progress.hasBadge(badge.id) ? 'Earned. You can still practise.' : best ? `Best so far: ${best} of ${questions.length}` : 'Not earned yet'
+         progress.hasBadge(badge.id)
+           ? t('Earned. You can still practise.', 'Gagné. Vous pouvez encore vous entraîner.')
+           : best
+             ? t(`Best so far: ${best} of ${questions.length}`, `Meilleur score : ${best} sur ${questions.length}`)
+             : t('Not earned yet', 'Pas encore gagné')
        }</span></div></div>`,
     );
-    const start = el('button', { class: 'btn btn-primary', type: 'button' }, 'Start the quiz');
+    const start = el('button', { class: 'btn btn-primary', type: 'button', 'data-act': 'quiz-start' }, t('Start the quiz', 'Commencer le quiz'));
     start.addEventListener('click', () => run());
     box.appendChild(start);
     root.appendChild(box);
@@ -51,7 +59,7 @@ export function mountQuiz(root: HTMLElement, scene: SceneId, questions: Question
         else if (k === i) s.className = 'cur';
         bar.appendChild(s);
       }
-      const head = el('p', { class: 'small muted', style: 'margin-top:10px' }, `Question ${i + 1} of ${questions.length}`);
+      const head = el('p', { class: 'small muted', style: 'margin-top:10px' }, t(`Question ${i + 1} of ${questions.length}`, `Question ${i + 1} sur ${questions.length}`));
       const qEl = el('p', { class: 'quiz-q', id: 'quiz-q', tabindex: '-1' }, q.q);
       const list = el('div', { class: 'quiz-opts', role: 'group', 'aria-labelledby': 'quiz-q' });
       const fb = el('div', { 'aria-live': 'polite' });
@@ -67,13 +75,13 @@ export function mountQuiz(root: HTMLElement, scene: SceneId, questions: Question
             bb.disabled = true;
             if (opts[bi].idx === q.answer) {
               bb.classList.add('correct');
-              bb.insertAdjacentHTML('beforeend', ' <span class="sr-only">(correct answer)</span>');
+              bb.insertAdjacentHTML('beforeend', ` <span class="sr-only">${t('(correct answer)', '(bonne réponse)')}</span>`);
             }
           });
           if (!right) b.classList.add('wrong');
           bar.children[i].className = right ? 'ok' : 'bad';
-          fb.innerHTML = `<div class="feedback ${right ? 'ok' : 'bad'}"><strong>${right ? 'Correct.' : 'Not quite.'}</strong> ${q.why}</div>`;
-          const next = el('button', { class: 'btn btn-primary', type: 'button', style: 'margin-top:10px' }, i + 1 < questions.length ? 'Next question' : 'See my score');
+          fb.innerHTML = `<div class="feedback ${right ? 'ok' : 'bad'}"><strong>${right ? t('Correct.', 'Exact.') : t('Not quite.', 'Pas tout à fait.')}</strong> ${q.why}</div>`;
+          const next = el('button', { class: 'btn btn-primary', type: 'button', style: 'margin-top:10px', 'data-act': 'quiz-next' }, i + 1 < questions.length ? t('Next question', 'Question suivante') : t('See my score', 'Voir mon score'));
           next.addEventListener('click', () => {
             i++;
             if (i < questions.length) show();
@@ -97,14 +105,23 @@ export function mountQuiz(root: HTMLElement, scene: SceneId, questions: Question
       const box = el(
         'div',
         {},
-        `<h3>You scored ${score} of ${questions.length}</h3>
-         <p>${pass ? (had ? 'Well done again.' : `Well done: you earned <b>${badge.name}</b>.`) : `You need ${QUIZ_PASS} to earn ${badge.name}. Read the explanations, explore a little more, and try again.`}</p>`,
+        `<h3 data-quiz-score="${score}">${t(`You scored ${score} of ${questions.length}`, `Votre score : ${score} sur ${questions.length}`)}</h3>
+         <p>${
+           pass
+             ? had
+               ? t('Well done again.', 'Bravo, encore une fois.')
+               : t(`Well done: you earned <b>${badge.name}</b>.`, `Bravo : vous avez gagné le badge <b>${badge.name}</b>.`)
+             : t(
+                 `You need ${QUIZ_PASS} to earn ${badge.name}. Read the explanations, explore a little more, and try again.`,
+                 `Il faut ${QUIZ_PASS} pour gagner le badge ${badge.name}. Relisez les explications, explorez encore un peu, puis réessayez.`,
+               )
+         }</p>`,
       );
-      const again = el('button', { class: 'btn', type: 'button' }, `${ICON.reset} Try again`);
+      const again = el('button', { class: 'btn', type: 'button' }, `${ICON.reset} ${t('Try again', 'Réessayer')}`);
       again.addEventListener('click', () => run());
       box.appendChild(again);
       root.appendChild(box);
-      announce(`Quiz finished. You scored ${score} of ${questions.length}.`);
+      announce(t(`Quiz finished. You scored ${score} of ${questions.length}.`, `Quiz terminé. Votre score : ${score} sur ${questions.length}.`));
       again.focus();
     };
     show();

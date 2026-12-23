@@ -4,6 +4,7 @@ import { Input } from './core/input';
 import { progress, type SceneId } from './core/progress';
 import { settings, isTouchDevice } from './core/settings';
 import { SPARK_COUNT } from './core/ids';
+import { t } from './core/i18n';
 import { Hub } from './hub/hub';
 import { FACTS } from './hub/facts';
 import { Hud, setPrompt, showBadges, showHelp, showTitle } from './ui/hud';
@@ -34,12 +35,23 @@ function webglAvailable() {
 function boot() {
   const loaderMsg = document.getElementById('loader-msg')!;
   if (!webglAvailable()) {
-    loaderMsg.textContent = 'Sorry: this browser or device cannot show 3D graphics (WebGL is off or missing).';
+    loaderMsg.textContent = t(
+      'Sorry: this browser or device cannot show 3D graphics (WebGL is off or missing).',
+      'Désolé : ce navigateur ou cet appareil ne peut pas afficher la 3D (WebGL est désactivé ou absent).',
+    );
     return;
   }
   if (isTouchDevice) document.body.classList.add('touch');
 
   const canvas = document.getElementById('scene') as HTMLCanvasElement;
+  canvas.setAttribute('aria-roledescription', t('3D world', 'monde en 3D'));
+  canvas.setAttribute(
+    'aria-label',
+    t(
+      'GCG Learning World. Use W A S D or the arrow keys to move, left and right arrows to turn, E to enter a portal, M for the travel menu, H for help.',
+      'GCG Learning World. Déplacez-vous avec W A S D ou les flèches, tournez avec les flèches gauche et droite, E pour franchir un portail, M pour le menu de voyage, H pour l’aide.',
+    ),
+  );
   const engine = new Engine(canvas);
   const input = new Input(canvas);
   const panel = new ScenePanel();
@@ -65,19 +77,19 @@ function boot() {
       const f = FACTS[i];
       const n = progress.countFound('spark:');
       toast({
-        title: `Spark ${n} of ${SPARK_COUNT} · ${f.subject}`,
+        title: t(`Spark ${n} of ${SPARK_COUNT} · ${f.subject}`, `Étincelle ${n} sur ${SPARK_COUNT} · ${f.subject}`),
         body: f.text,
         kind: 'fact',
         duration: 11000,
       });
-      announce(`Spark found. ${f.subject}: ${f.text}`);
+      announce(t(`Spark found. ${f.subject}: ${f.text}`, `Étincelle trouvée. ${f.subject} : ${f.text}`));
     },
   });
 
   // Touch buttons for the island.
   const touch = document.getElementById('touch')!;
-  const jump = el('button', { class: 'touch-btn jump', type: 'button', 'aria-hidden': 'true', tabindex: '-1' }, 'Jump');
-  const act = el('button', { class: 'touch-btn act', type: 'button', 'aria-hidden': 'true', tabindex: '-1' }, 'Enter');
+  const jump = el('button', { class: 'touch-btn jump', type: 'button', 'aria-hidden': 'true', tabindex: '-1' }, t('Jump', 'Sauter'));
+  const act = el('button', { class: 'touch-btn act', type: 'button', 'aria-hidden': 'true', tabindex: '-1' }, t('Enter', 'Entrer'));
   jump.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     jump.classList.add('pressed');
@@ -130,11 +142,20 @@ function boot() {
         hud.showScene(id);
         fitInset();
       });
-      announce(`${info.title}. Use the panel to explore, or drag to look around. Escape goes back to the island.`);
+      announce(
+        t(
+          `${info.title}. Use the panel to explore, or drag to look around. Escape goes back to the island.`,
+          `${info.title}. Explorez avec le panneau, ou glissez pour regarder autour de vous. Échap ramène à l’île.`,
+        ),
+      );
       focusCanvas();
     } catch (err) {
       console.error(err);
-      toast({ title: 'Could not open this place', body: 'Check your connection and try again.', icon: ICON.x });
+      toast({
+        title: t('Could not open this place', 'Impossible d’ouvrir ce lieu'),
+        body: t('Check your connection and try again.', 'Vérifiez votre connexion et réessayez.'),
+        icon: ICON.x,
+      });
       engine.setView(hub);
       hud.showHub();
       setTouchHub(true);
@@ -150,8 +171,8 @@ function boot() {
     busy = true;
     const { id, view } = current;
     await runTransition(
-      'Back to',
-      'The island',
+      t('Back to', 'Retour à'),
+      t('The island', 'L’île'),
       [],
       async () => {
         view.dispose();
@@ -172,15 +193,17 @@ function boot() {
     busy = false;
   }
 
-  input.onPress((code) => {
+  input.onPress((code, ev) => {
     if (isModalOpen() || busy) return;
+    // On an AZERTY keyboard the letter M sits on another key, so accept the letter as well.
+    const letter = ev?.key?.toLowerCase();
     if (code === 'Escape') {
       if (current) void exitScene();
       else if (hub.mode === 'play') showHelp();
       return;
     }
     if (hub.mode !== 'play') return;
-    if (code === 'KeyM' && !current) hud.travel();
+    if ((code === 'KeyM' || letter === 'm') && !current) hud.travel();
     else if (code === 'KeyB') showBadges();
     else if (code === 'KeyH') showHelp();
   });
@@ -188,7 +211,7 @@ function boot() {
   progress.on((e) => {
     if (e.type !== 'badge') return;
     toast({
-      title: `Badge earned: ${e.badge.name}`,
+      title: t(`Badge earned: ${e.badge.name}`, `Badge gagné : ${e.badge.name}`),
       body: e.badge.how,
       icon: badgeSvg(e.badge.id, 40),
       kind: 'badge',
@@ -214,7 +237,12 @@ function boot() {
       hud.showHub();
       setTouchHub(true);
       focusCanvas();
-      announce('You are on the island. Walk north to the plaza. Portals are north, east and west.');
+      announce(
+        t(
+          'You are on the island. Walk north to the plaza. Portals are north, east and west.',
+          'Vous êtes sur l’île. Marchez vers le nord jusqu’à la place. Les portails sont au nord, à l’est et à l’ouest.',
+        ),
+      );
     });
   });
 

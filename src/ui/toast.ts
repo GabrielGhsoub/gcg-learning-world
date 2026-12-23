@@ -1,5 +1,6 @@
 import { ICON } from './icons';
 import { el } from './dom';
+import { t as tr } from '../core/i18n';
 
 interface ToastOpts {
   title: string;
@@ -18,7 +19,7 @@ export function toast({ title, body = '', icon = ICON.spark, kind = 'info', dura
     'div',
     { class: `toast ${kind}`, role: kind === 'badge' ? 'alert' : 'status' },
     `<div class="ic">${icon}</div><div class="tx"><strong>${title}</strong>${body}</div>
-     <button class="x" type="button" aria-label="Dismiss">${ICON.close}</button>`,
+     <button class="x" type="button" aria-label="${tr('Dismiss', 'Fermer')}">${ICON.close}</button>`,
   );
   const close = () => {
     if (!t.isConnected) return;

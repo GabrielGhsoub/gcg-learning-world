@@ -3,6 +3,7 @@
  * Explore, Challenges and Quiz. On phones it becomes a bottom sheet that can fold away.
  */
 import { el } from './dom';
+import { t } from '../core/i18n';
 
 export interface TabDef {
   id: string;
@@ -28,9 +29,9 @@ export class ScenePanel {
     this.root.innerHTML = '';
     this.root.hidden = false;
     this.root.classList.remove('collapsed');
-    this.root.setAttribute('aria-label', 'Science panel');
+    this.root.setAttribute('aria-label', t('Science panel', 'Panneau de sciences'));
 
-    const toggle = el('button', { class: 'panel-toggle', type: 'button', 'aria-label': 'Fold or unfold the panel', 'aria-expanded': 'true' }, '<span></span>');
+    const toggle = el('button', { class: 'panel-toggle', type: 'button', 'aria-label': t('Fold or unfold the panel', 'Replier ou déplier le panneau'), 'aria-expanded': 'true' }, '<span></span>');
     toggle.addEventListener('click', () => {
       const c = this.root.classList.toggle('collapsed');
       toggle.setAttribute('aria-expanded', String(!c));
@@ -39,7 +40,7 @@ export class ScenePanel {
     const head = el('div', { class: 'panel-head' });
     this.goalEl = el('div', { class: 'panel-goal', role: 'status' });
     head.appendChild(this.goalEl);
-    const list = el('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Sections' });
+    const list = el('div', { class: 'tabs', role: 'tablist', 'aria-label': t('Sections', 'Sections') });
     this.root.append(toggle, head, list);
 
     tabs.forEach((t) => {

@@ -1,5 +1,6 @@
 import { gameHasFocus } from '../ui/dom';
 import { isModalOpen } from '../ui/modal';
+import { t } from './i18n';
 
 interface Ptr {
   kind: 'look' | 'joy';
@@ -60,7 +61,7 @@ export class Input {
     this.joyBase.appendChild(this.joyKnob);
     this.joyHint = document.createElement('div');
     this.joyHint.className = 'joy-hint';
-    this.joyHint.textContent = 'Drag here to walk';
+    this.joyHint.textContent = t('Drag here to walk', 'Glissez ici pour marcher');
     touch.append(this.joyHint, this.joyBase);
 
     window.addEventListener('keydown', (e) => this.onKeyDown(e));

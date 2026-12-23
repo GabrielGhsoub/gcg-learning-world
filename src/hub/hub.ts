@@ -5,6 +5,7 @@ import type { Input } from '../core/input';
 import type { SceneId } from '../core/progress';
 import { progress } from '../core/progress';
 import { settings } from '../core/settings';
+import { t } from '../core/i18n';
 import { World, PORTALS, SPAWN, SPARK_SPOTS, WATER_Y, PLAZA, CENTER, type PortalSpot } from './world';
 import { buildChunks } from './mesher';
 import { createSky, createStars, createClouds, FOG } from './sky';
@@ -171,7 +172,7 @@ export class Hub implements View {
   private signText(id: SceneId) {
     const total = 3;
     const got = Math.round(progress.sceneProgress(id) * total);
-    return got === total ? 'Complete ✓' : got === 0 ? 'Step in to explore' : `Badges ${got} of ${total}`;
+    return got === total ? t('Complete ✓', 'Terminé ✓') : got === 0 ? t('Step in to explore', 'Entrez pour explorer') : t(`Badges ${got} of ${total}`, `Badges ${got} sur ${total}`);
   }
 
   refreshSigns() {
@@ -281,7 +282,7 @@ export class Hub implements View {
     const spot = best ? best.spot : null;
     if (spot !== this.near) {
       this.near = spot;
-      this.cb.onPrompt(spot ? { title: `Enter ${SCENE_INFO[spot.id].title}`, sub: SCENE_INFO[spot.id].teaser } : null);
+      this.cb.onPrompt(spot ? { title: SCENE_INFO[spot.id].enter, sub: SCENE_INFO[spot.id].teaser } : null);
     }
   }
 

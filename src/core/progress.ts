@@ -9,6 +9,7 @@ import {
   SOLAR_CHALLENGES,
   SPARK_COUNT,
 } from './ids';
+import { t } from './i18n';
 
 export type SceneId = 'solar' | 'atom' | 'cell';
 
@@ -35,82 +36,85 @@ const all = (rec: Record<string, 1>, prefix: string, ids: readonly string[]) => 
 export const BADGES: BadgeDef[] = [
   {
     id: 'island-scout',
-    name: 'Island Scout',
-    how: `Find all ${SPARK_COUNT} fact sparks on the island.`,
+    name: t('Island Scout', 'Éclaireur de l’île'),
+    how: t(`Find all ${SPARK_COUNT} fact sparks on the island.`, `Trouvez les ${SPARK_COUNT} étincelles de savoir de l’île.`),
     scene: 'island',
     test: (d) => countPrefix(d.found, 'spark:') >= SPARK_COUNT,
   },
   {
     id: 'planet-hopper',
-    name: 'Planet Hopper',
-    how: 'Visit all eight planets.',
+    name: t('Planet Hopper', 'Globe-trotteur des planètes'),
+    how: t('Visit all eight planets.', 'Visitez les huit planètes.'),
     scene: 'solar',
     test: (d) => all(d.found, 'solar:', PLANET_IDS),
   },
   {
     id: 'space-navigator',
-    name: 'Space Navigator',
-    how: 'Solve the four Solar System challenges.',
+    name: t('Space Navigator', 'Navigateur de l’espace'),
+    how: t('Solve the four Solar System challenges.', 'Réussissez les quatre défis du Système solaire.'),
     scene: 'solar',
     test: (d) => all(d.done, 'solar:', SOLAR_CHALLENGES),
   },
   {
     id: 'gravity-guru',
-    name: 'Gravity Guru',
-    how: `Score ${QUIZ_PASS} or more in the Solar System quiz.`,
+    name: t('Gravity Guru', 'As de la pesanteur'),
+    how: t(`Score ${QUIZ_PASS} or more in the Solar System quiz.`, `Obtenez au moins ${QUIZ_PASS} au quiz du Système solaire.`),
     scene: 'solar',
     test: (d) => (d.quiz.solar ?? 0) >= QUIZ_PASS,
   },
   {
     id: 'element-collector',
-    name: 'Element Collector',
-    how: `Build ${ATOM_ELEMENTS_NEEDED} different stable, neutral atoms.`,
+    name: t('Element Collector', 'Collectionneur d’éléments'),
+    how: t(`Build ${ATOM_ELEMENTS_NEEDED} different stable, neutral atoms.`, `Construisez ${ATOM_ELEMENTS_NEEDED} atomes différents, stables et neutres.`),
     scene: 'atom',
     test: (d) => countPrefix(d.found, 'atom:el:') >= ATOM_ELEMENTS_NEEDED,
   },
   {
     id: 'atom-architect',
-    name: 'Atom Architect',
-    how: 'Complete all six atom builds.',
+    name: t('Atom Architect', 'Architecte d’atomes'),
+    how: t('Complete all six atom builds.', 'Réussissez les six constructions d’atomes.'),
     scene: 'atom',
     test: (d) => all(d.done, 'atom:', ATOM_BUILDS),
   },
   {
     id: 'atomic-ace',
-    name: 'Atomic Ace',
-    how: `Score ${QUIZ_PASS} or more in the atom quiz.`,
+    name: t('Atomic Ace', 'As de l’atome'),
+    how: t(`Score ${QUIZ_PASS} or more in the atom quiz.`, `Obtenez au moins ${QUIZ_PASS} au quiz de l’atome.`),
     scene: 'atom',
     test: (d) => (d.quiz.atom ?? 0) >= QUIZ_PASS,
   },
   {
     id: 'cell-explorer',
-    name: 'Cell Explorer',
-    how: 'Find every part of the cell.',
+    name: t('Cell Explorer', 'Explorateur de la cellule'),
+    how: t('Find every part of the cell.', 'Trouvez tous les éléments de la cellule.'),
     scene: 'cell',
     test: (d) => all(d.found, 'cell:', CELL_PARTS),
   },
   {
     id: 'protein-pathfinder',
-    name: 'Protein Pathfinder',
-    how: 'Solve the cell challenges, including the protein pathway.',
+    name: t('Protein Pathfinder', 'Guide des protéines'),
+    how: t('Solve the cell challenges, including the protein pathway.', 'Réussissez les défis de la cellule, y compris le trajet de la protéine.'),
     scene: 'cell',
     test: (d) => all(d.done, 'cell:', CELL_CHALLENGES),
   },
   {
     id: 'cell-scholar',
-    name: 'Cell Scholar',
-    how: `Score ${QUIZ_PASS} or more in the cell quiz.`,
+    name: t('Cell Scholar', 'Expert de la cellule'),
+    how: t(`Score ${QUIZ_PASS} or more in the cell quiz.`, `Obtenez au moins ${QUIZ_PASS} au quiz de la cellule.`),
     scene: 'cell',
     test: (d) => (d.quiz.cell ?? 0) >= QUIZ_PASS,
   },
   {
     id: 'gcg-explorer',
-    name: 'GCG Explorer',
-    how: 'Earn every other badge.',
+    name: t('GCG Explorer', 'Explorateur GCG'),
+    how: t('Earn every other badge.', 'Gagnez tous les autres badges.'),
     scene: 'all',
     test: (d) => BADGES.filter((b) => b.id !== 'gcg-explorer').every((b) => d.badges[b.id]),
   },
 ];
+
+/** A badge's name in the current language. */
+export const badgeName = (id: string) => BADGES.find((b) => b.id === id)?.name ?? id;
 
 const KEY = 'gcg-lw-progress-v1';
 

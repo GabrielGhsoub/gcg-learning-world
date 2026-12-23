@@ -1,5 +1,6 @@
 import { ICON } from './icons';
 import { el, focusCanvas } from './dom';
+import { t } from '../core/i18n';
 
 export interface ModalHandle {
   el: HTMLElement;
@@ -50,7 +51,7 @@ export function openModal(
   };
 
   if (dismissable) {
-    const x = el('button', { class: 'btn btn-icon modal-close', type: 'button', 'aria-label': 'Close' }, ICON.close);
+    const x = el('button', { class: 'btn btn-icon modal-close', type: 'button', 'aria-label': t('Close', 'Fermer') }, ICON.close);
     x.addEventListener('click', close);
     box.appendChild(x);
     backdrop.addEventListener('pointerdown', (e) => {
