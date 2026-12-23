@@ -4,7 +4,8 @@ import type { SceneContext, ScienceScene } from '../types';
 import { OrbitRig } from '../rig';
 import { disposeScene, brandBackground } from '../voxels';
 import { PARTS, FINDS, PATHWAY, QUIZ, type Part } from './data';
-import { progress } from '../../core/progress';
+import { progress, badgeName } from '../../core/progress';
+import { tr } from '../../core/i18n';
 import { CELL_PARTS, CELL_CHALLENGES } from '../../core/ids';
 import { settings } from '../../core/settings';
 import { hash3, mulberry32, shuffle } from '../../core/util';
@@ -376,7 +377,7 @@ export default function createCell(ctx: SceneContext): ScienceScene {
         rig.flyTo(t.c, t.r, Math.atan2(d.x, d.z), Math.acos(d.y / d.length()));
       }
     }
-    if (progress.find(`cell:${id}`)) announce(`${part.name}: new part found.`);
+    if (progress.find(`cell:${id}`)) announce(tr(`${part.name}: new part found.`, `${part.name} : nouvel élément trouvé.`));
     renderList();
     renderCard();
     renderChallenges();
@@ -407,10 +408,27 @@ export default function createCell(ctx: SceneContext): ScienceScene {
     const f = found();
     const c = chalDone();
     let html: string;
-    if (f < CELL_PARTS.length) html = goalHtml('Next', `Find every part of the cell (${f}/${CELL_PARTS.length}). Tap a part, or pick it below.`);
-    else if (c < CELL_CHALLENGES.length) html = goalHtml('Next', `Solve the challenges (${c}/${CELL_CHALLENGES.length}).`);
-    else if (!progress.hasBadge('cell-scholar')) html = goalHtml('Next', 'Take the quiz to earn Cell Scholar.');
-    else html = goalHtml('Done', 'All three cell badges earned. Press Esc to go back to the island.');
+    const next = tr('Next', 'Ensuite');
+    if (f < CELL_PARTS.length)
+      html = goalHtml(
+        next,
+        tr(
+          `Find every part of the cell (${f}/${CELL_PARTS.length}). Tap a part, or pick it below.`,
+          `Trouvez tous les éléments de la cellule (${f}/${CELL_PARTS.length}). Touchez un élément, ou choisissez-le ci-dessous.`,
+        ),
+      );
+    else if (c < CELL_CHALLENGES.length)
+      html = goalHtml(next, tr(`Solve the challenges (${c}/${CELL_CHALLENGES.length}).`, `Réussissez les défis (${c}/${CELL_CHALLENGES.length}).`));
+    else if (!progress.hasBadge('cell-scholar'))
+      html = goalHtml(next, tr(`Take the quiz to earn ${badgeName('cell-scholar')}.`, `Faites le quiz pour gagner le badge ${badgeName('cell-scholar')}.`));
+    else
+      html = goalHtml(
+        tr('Done', 'Terminé'),
+        tr(
+          'All three cell badges earned. Press Esc to go back to the island.',
+          'Les trois badges de la cellule sont gagnés. Appuyez sur Échap pour revenir à l’île.',
+        ),
+      );
     ctx.panel.setGoal(html);
   }
 
@@ -420,7 +438,7 @@ export default function createCell(ctx: SceneContext): ScienceScene {
     for (const p of PARTS) {
       const b = el(
         'button',
-        { class: `chip ${progress.isFound(`cell:${p.id}`) ? 'found' : ''}`, type: 'button', 'aria-pressed': String(selected?.id === p.id) },
+        { class: `chip ${progress.isFound(`cell:${p.id}`) ? 'found' : ''}`, type: 'button', 'aria-pressed': String(selected?.id === p.id), 'data-part': p.id },
         `<span class="dot" style="background:${p.dot}"></span>${p.name}`,
       );
       b.addEventListener('click', () => select(p.id));
@@ -431,39 +449,54 @@ export default function createCell(ctx: SceneContext): ScienceScene {
   function renderCard() {
     if (!cardEl) return;
     if (!selected) {
-      cardEl.innerHTML = `<div class="card"><h3>Tap a part of the cell</h3><p class="muted">A quarter of the cell is cut away so you can see inside. Tap any coloured part, or pick one above. Drag to turn, pinch or + − to zoom.</p></div>`;
+      cardEl.innerHTML = `<div class="card"><h3>${tr('Tap a part of the cell', 'Touchez un élément de la cellule')}</h3><p class="muted">${tr(
+        'A quarter of the cell is cut away so you can see inside. Tap any coloured part, or pick one above. Drag to turn, pinch or + − to zoom.',
+        'Un quart de la cellule est découpé pour que vous puissiez voir l’intérieur. Touchez un élément coloré, ou choisissez-en un ci-dessus. Glissez pour tourner, pincez ou utilisez + − pour zoomer.',
+      )}</p></div>`;
       return;
     }
     const p = selected;
-    cardEl.innerHTML = `<div class="card"><h3>${p.name}</h3><p><b class="ui">Job:</b> ${p.job}</p><p class="muted">${p.more}</p>
-      <div class="stats"><div class="stat"><small>Real size</small><b>${p.size}</b></div><div class="stat"><small>Colour here</small><b><span class="dot" style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${p.dot}"></span> ${p.dot === '#b3b8da' ? 'thin lines' : 'blocks'}</b></div></div>${focus ? '<p class="small muted" style="margin-top:10px">The rest of the cell is faded so nothing hides this part. <b class="ui">Whole cell</b> shows everything again.</p>' : ''}</div>`;
+    const faded = tr(
+      'The rest of the cell is faded so nothing hides this part. <b class="ui">Whole cell</b> shows everything again.',
+      'Le reste de la cellule est estompé pour que rien ne cache cet élément. <b class="ui">Cellule entière</b> réaffiche tout.',
+    );
+    cardEl.innerHTML = `<div class="card"><h3>${p.name}</h3><p><b class="ui">${tr('Job:', 'Rôle :')}</b> ${p.job}</p><p class="muted">${p.more}</p>
+      <div class="stats"><div class="stat"><small>${tr('Real size', 'Taille réelle')}</small><b>${p.size}</b></div><div class="stat"><small>${tr('Colour here', 'Couleur ici')}</small><b><span class="dot" style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${p.dot}"></span> ${
+        p.dot === '#b3b8da' ? tr('thin lines', 'lignes fines') : tr('blocks', 'blocs')
+      }</b></div></div>${focus ? `<p class="small muted" style="margin-top:10px">${faded}</p>` : ''}</div>`;
   }
 
   function renderChallenges() {
     if (!chalEl) return;
-    chalEl.innerHTML = '<p class="muted small">For the first four, select a part (tap it or use the Explore list), then press Check.</p>';
+    chalEl.innerHTML = `<p class="muted small">${tr(
+      'For the first four, select a part (tap it or use the Explore list), then press Check.',
+      'Pour les quatre premiers, sélectionnez un élément (touchez-le ou utilisez la liste de l’onglet Explorer), puis appuyez sur Vérifier.',
+    )}</p>`;
     FINDS.forEach((f, i) => {
       const done = progress.isDone(`cell:${f.id}`);
       const card = el(
         'div',
         { class: `challenge ${done ? 'done' : ''}` },
-        `<div class="num">${done ? '✓' : i + 1}</div><div><h4>${f.title}</h4><p>${f.text}</p><div class="fb" aria-live="polite">${done ? `<div class="feedback ok"><strong>Solved.</strong> ${f.right}</div>` : ''}</div></div>`,
+        `<div class="num">${done ? '✓' : i + 1}</div><div><h4>${f.title}</h4><p>${f.text}</p><div class="fb" aria-live="polite">${done ? `<div class="feedback ok"><strong>${tr('Solved.', 'Réussi.')}</strong> ${f.right}</div>` : ''}</div></div>`,
       );
       if (!done) {
         const fb = card.querySelector('.fb') as HTMLElement;
-        const btn = el('button', { class: 'btn btn-sm btn-teal', type: 'button' }, selected ? `Check: ${selected.name}` : 'Select a part first');
+        const btn = el('button', { class: 'btn btn-sm btn-teal', type: 'button' }, selected ? tr(`Check: ${selected.name}`, `Vérifier : ${selected.name}`) : tr('Select a part first', 'Sélectionnez d’abord un élément'));
         btn.disabled = !selected;
         btn.addEventListener('click', () => {
           if (!selected) return;
           if (selected.id === f.answer) {
             progress.complete(`cell:${f.id}`);
-            toast({ title: 'Challenge solved', body: f.title, icon: ICON.check, duration: 3500 });
+            toast({ title: tr('Challenge solved', 'Défi réussi'), body: f.title, icon: ICON.check, duration: 3500 });
             renderChallenges();
             updateGoal();
             ctx.panel.updateCounts();
           } else {
-            const hint = f.near?.[selected.id] ?? `The ${selected.name.toLowerCase()}: ${selected.job.charAt(0).toLowerCase() + selected.job.slice(1)} Try another part.`;
-            fb.innerHTML = `<div class="feedback bad"><strong>Not this one.</strong> ${hint}</div>`;
+            const job = selected.job.charAt(0).toLowerCase() + selected.job.slice(1);
+            const hint =
+              f.near?.[selected.id] ??
+              tr(`The ${selected.name.toLowerCase()}: ${job} Try another part.`, `${selected.name} : ${job} Essayez un autre élément.`);
+            fb.innerHTML = `<div class="feedback bad"><strong>${tr('Not this one.', 'Pas celui-ci.')}</strong> ${hint}</div>`;
           }
         });
         card.children[1].insertBefore(btn, fb);
@@ -480,17 +513,20 @@ export default function createCell(ctx: SceneContext): ScienceScene {
     const card = el(
       'div',
       { class: `challenge ${done ? 'done' : ''}` },
-      `<div class="num">${done ? '✓' : 5}</div><div><h4>Make and export a protein</h4><p>Put the steps in order, from the gene to outside the cell. Use the arrows to move a step.</p></div>`,
+      `<div class="num">${done ? '✓' : 5}</div><div><h4>${tr('Make and export a protein', 'Fabriquer et exporter une protéine')}</h4><p>${tr(
+        'Put the steps in order, from the gene to outside the cell. Use the arrows to move a step.',
+        'Remettez les étapes dans l’ordre, du gène jusqu’à l’extérieur de la cellule. Utilisez les flèches pour déplacer une étape.',
+      )}</p></div>`,
     );
     const inner = card.children[1] as HTMLElement;
-    const list = el('ol', { class: 'order-list', 'aria-label': 'Steps, in your order' });
+    const list = el('ol', { class: 'order-list', 'aria-label': tr('Steps, in your order', 'Étapes, dans votre ordre') });
     const seq = done ? PATHWAY.map((_, i) => i) : order;
     seq.forEach((stepIdx, pos) => {
       const li = el('li', {}, `<span class="n">${pos + 1}</span><span>${PATHWAY[stepIdx]}</span>`);
       if (!done) {
         const mv = el('span', { class: 'mv' });
-        const up = el('button', { type: 'button', 'aria-label': `Move step up: ${PATHWAY[stepIdx]}` }, ICON.up);
-        const down = el('button', { type: 'button', 'aria-label': `Move step down: ${PATHWAY[stepIdx]}` }, ICON.down);
+        const up = el('button', { type: 'button', 'aria-label': tr(`Move step up: ${PATHWAY[stepIdx]}`, `Monter l’étape : ${PATHWAY[stepIdx]}`) }, ICON.up);
+        const down = el('button', { type: 'button', 'aria-label': tr(`Move step down: ${PATHWAY[stepIdx]}`, `Descendre l’étape : ${PATHWAY[stepIdx]}`) }, ICON.down);
         up.disabled = pos === 0;
         down.disabled = pos === seq.length - 1;
         const move = (d: number) => {
@@ -501,7 +537,7 @@ export default function createCell(ctx: SceneContext): ScienceScene {
           const btns = chalEl.querySelectorAll<HTMLButtonElement>('.order-list li .mv button');
           const target = btns[j * 2 + (d < 0 ? 0 : 1)];
           (target && !target.disabled ? target : btns[j * 2 + (d < 0 ? 1 : 0)])?.focus();
-          announce(`Moved to position ${j + 1}.`);
+          announce(tr(`Moved to position ${j + 1}.`, `Déplacée en position ${j + 1}.`));
         };
         up.addEventListener('click', () => move(-1));
         down.addEventListener('click', () => move(1));
@@ -513,24 +549,35 @@ export default function createCell(ctx: SceneContext): ScienceScene {
     inner.appendChild(list);
     const fb = el('div', { 'aria-live': 'polite' });
     if (done) {
-      fb.innerHTML = '<div class="feedback ok"><strong>Solved.</strong> Gene → mRNA → ribosome on the rough ER → vesicle → Golgi → vesicle → out of the cell.</div>';
-      const replay = el('button', { class: 'btn btn-sm', type: 'button', style: 'margin-top:8px' }, `${ICON.play} Show the path in 3D`);
+      fb.innerHTML = `<div class="feedback ok"><strong>${tr('Solved.', 'Réussi.')}</strong> ${tr(
+        'Gene → mRNA → ribosome on the rough ER → vesicle → Golgi → vesicle → out of the cell.',
+        'Gène → ARNm → ribosome du RE rugueux → vésicule → Golgi → vésicule → extérieur de la cellule.',
+      )}</div>`;
+      const replay = el('button', { class: 'btn btn-sm', type: 'button', style: 'margin-top:8px' }, `${ICON.play} ${tr('Show the path in 3D', 'Montrer le trajet en 3D')}`);
       replay.addEventListener('click', showTrail);
       fb.appendChild(replay);
     } else {
-      const check = el('button', { class: 'btn btn-sm btn-teal', type: 'button' }, 'Check my order');
+      const check = el('button', { class: 'btn btn-sm btn-teal', type: 'button' }, tr('Check my order', 'Vérifier mon ordre'));
       check.addEventListener('click', () => {
         const right = order.filter((v, i) => v === i).length;
         if (right === PATHWAY.length) {
           progress.complete('cell:pathway');
-          toast({ title: 'Pathway complete', body: 'Watch the protein travel through the cell.', icon: ICON.check, duration: 4000 });
+          toast({
+            title: tr('Pathway complete', 'Trajet réussi'),
+            body: tr('Watch the protein travel through the cell.', 'Regardez la protéine voyager dans la cellule.'),
+            icon: ICON.check,
+            duration: 4000,
+          });
           renderChallenges();
           updateGoal();
           ctx.panel.updateCounts();
           showTrail();
         } else {
           list.querySelectorAll('li').forEach((li, i) => li.classList.toggle('right', order[i] === i));
-          fb.innerHTML = `<div class="feedback bad"><strong>${right} of ${PATHWAY.length} in the right place</strong> (marked green). Start from the DNA in the nucleus.</div>`;
+          fb.innerHTML = `<div class="feedback bad">${tr(
+            `<strong>${right} of ${PATHWAY.length} in the right place</strong> (marked green). Start from the DNA in the nucleus.`,
+            `<strong>${right} sur ${PATHWAY.length} à la bonne place</strong> (en vert). Partez de l’ADN, dans le noyau.`,
+          )}</div>`;
         }
       });
       fb.appendChild(check);
@@ -554,18 +601,21 @@ export default function createCell(ctx: SceneContext): ScienceScene {
   ctx.panel.open([
     {
       id: 'explore',
-      label: 'Explore',
+      label: tr('Explore', 'Explorer'),
       count: () => `${found()}/${CELL_PARTS.length}`,
       build: (body) => {
-        body.innerHTML = `<div class="note"><b class="ui">A typical animal cell</b> is about 10 to 30 µm across. Real cells are crowded and come in many shapes: a nerve cell can be over a metre long, and red blood cells have no nucleus at all.</div>`;
+        body.innerHTML = `<div class="note">${tr(
+          '<b class="ui">A typical animal cell</b> is about 10 to 30 µm across. Real cells are crowded and come in many shapes: a nerve cell can be over a metre long, and red blood cells have no nucleus at all.',
+          '<b class="ui">Une cellule animale typique</b> mesure environ 10 à 30 µm. Les vraies cellules sont très encombrées et ont des formes très variées : une cellule nerveuse peut dépasser un mètre de long, et les globules rouges n’ont pas de noyau du tout.',
+        )}</div>`;
         const tools = el('div', { class: 'row' });
-        const lbl = el('button', { class: 'btn btn-sm', type: 'button', 'aria-pressed': 'false' }, 'Show all labels');
+        const lbl = el('button', { class: 'btn btn-sm', type: 'button', 'aria-pressed': 'false' }, tr('Show all labels', 'Afficher toutes les étiquettes'));
         lbl.addEventListener('click', () => {
           showAll = !showAll;
           lbl.setAttribute('aria-pressed', String(showAll));
-          lbl.textContent = showAll ? 'Hide labels' : 'Show all labels';
+          lbl.textContent = showAll ? tr('Hide labels', 'Masquer les étiquettes') : tr('Show all labels', 'Afficher toutes les étiquettes');
         });
-        const ov = el('button', { class: 'btn btn-sm', type: 'button' }, `${ICON.target} Whole cell`);
+        const ov = el('button', { class: 'btn btn-sm', type: 'button' }, `${ICON.target} ${tr('Whole cell', 'Cellule entière')}`);
         ov.addEventListener('click', () => {
           focus = null;
           renderCard();
@@ -573,7 +623,7 @@ export default function createCell(ctx: SceneContext): ScienceScene {
         });
         tools.append(lbl, ov);
         body.appendChild(tools);
-        listEl = el('div', { class: 'chips', role: 'group', 'aria-label': 'Parts of the cell' });
+        listEl = el('div', { class: 'chips', role: 'group', 'aria-label': tr('Parts of the cell', 'Éléments de la cellule') });
         body.appendChild(listEl);
         cardEl = el('div', { 'aria-live': 'polite' });
         body.appendChild(cardEl);
@@ -583,7 +633,7 @@ export default function createCell(ctx: SceneContext): ScienceScene {
     },
     {
       id: 'challenges',
-      label: 'Challenges',
+      label: tr('Challenges', 'Défis'),
       count: () => `${chalDone()}/${CELL_CHALLENGES.length}`,
       build: (body) => {
         chalEl = body;
@@ -592,7 +642,7 @@ export default function createCell(ctx: SceneContext): ScienceScene {
     },
     {
       id: 'quiz',
-      label: 'Quiz',
+      label: tr('Quiz', 'Quiz'),
       count: () => (progress.hasBadge('cell-scholar') ? '✓' : ''),
       build: (body) =>
         mountQuiz(body, 'cell', QUIZ, () => {
