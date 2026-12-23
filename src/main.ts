@@ -7,7 +7,8 @@ import { SPARK_COUNT } from './core/ids';
 import { t } from './core/i18n';
 import { Hub } from './hub/hub';
 import { FACTS } from './hub/facts';
-import { Hud, setPrompt, showBadges, showHelp, showTitle } from './ui/hud';
+import { Hud, setPrompt, showBadges, showHelp, showTitle, onGuidedTour } from './ui/hud';
+import { startTour, stopTour, tourActive } from './ui/tour';
 import { ScenePanel } from './ui/panel';
 import { toast } from './ui/toast';
 import { announce, focusCanvas, el } from './ui/dom';
@@ -120,13 +121,30 @@ function boot() {
     }
     const r = panel.root.getBoundingClientRect();
     if (window.innerWidth > 760) engine.setInset(Math.round(window.innerWidth - r.left), 0);
-    else engine.setInset(0, Math.round(window.innerHeight - r.top));
+    else {
+      // On a phone the guided tour's card sits above the panel: keep the view clear of both.
+      const coach = document.getElementById('coach');
+      const top = coach && !coach.hidden ? Math.min(r.top, coach.getBoundingClientRect().top) : r.top;
+      engine.setInset(0, Math.round(window.innerHeight - top));
+    }
   };
   window.addEventListener('resize', fitInset);
   window.addEventListener('panelresize', fitInset);
 
-  async function enterScene(id: SceneId) {
-    if (busy || current) return;
+  /** Close the open place and put the player back in front of its portal. */
+  function closeScene() {
+    if (!current) return;
+    current.view.dispose();
+    panel.close();
+    labels.innerHTML = '';
+    engine.setInset(0, 0);
+    hub.placeAtPortal(current.id);
+    current = null;
+  }
+
+  /** Open a place from the island or, for the guided tour, straight from another place. */
+  async function enterScene(id: SceneId, from: 'island' | 'anywhere' = 'island') {
+    if (busy || current?.id === id || (current && from === 'island')) return;
     busy = true;
     hub.active = false;
     hub.clearPrompt();
@@ -136,6 +154,7 @@ function boot() {
     try {
       await runTransition(info.eyebrow, info.title, info.steps, async () => {
         const mod = await LOADERS[id]();
+        closeScene();
         const view = mod.default(ctx);
         current = { id, view };
         engine.setView(view);
@@ -156,12 +175,12 @@ function boot() {
         body: t('Check your connection and try again.', 'Vérifiez votre connexion et réessayez.'),
         icon: ICON.x,
       });
+      closeScene();
       engine.setView(hub);
       hud.showHub();
       setTouchHub(true);
       hub.active = true;
       document.body.classList.remove('in-scene');
-      current = null;
     }
     busy = false;
   }
@@ -169,19 +188,13 @@ function boot() {
   async function exitScene() {
     if (busy || !current) return;
     busy = true;
-    const { id, view } = current;
     await runTransition(
       t('Back to', 'Retour à'),
       t('The island', 'L’île'),
       [],
       async () => {
-        view.dispose();
-        panel.close();
-        labels.innerHTML = '';
-        current = null;
-        engine.setInset(0, 0);
+        closeScene();
         engine.setView(hub);
-        hub.placeAtPortal(id);
         hud.showHub();
         setTouchHub(true);
         document.body.classList.remove('in-scene');
@@ -221,6 +234,14 @@ function boot() {
 
   settings.onChange(() => hub.refreshSigns());
 
+  const beginTour = () =>
+    startTour({
+      where: () => current?.id ?? null,
+      goTo: (id) => enterScene(id, 'anywhere'),
+      panel,
+    });
+  onGuidedTour(beginTour);
+
   engine.setView(hub);
   engine.start();
 
@@ -232,7 +253,7 @@ function boot() {
     loader.classList.add('done');
     window.setTimeout(() => loader.remove(), 600);
     hud.hide();
-    showTitle(() => {
+    const begin = () => {
       hub.mode = 'play';
       hud.showHub();
       setTouchHub(true);
@@ -243,11 +264,16 @@ function boot() {
           'Vous êtes sur l’île. Marchez vers le nord jusqu’à la place. Les portails sont au nord, à l’est et à l’ouest.',
         ),
       );
-    });
+    };
+    // A link that ends in ?tour=1 opens straight on the guided tour.
+    if (new URLSearchParams(location.search).get('tour') === '1') {
+      begin();
+      beginTour();
+    } else showTitle(begin);
   });
 
   // Debug hooks used by the screenshot script.
-  (window as unknown as { gcg: unknown }).gcg = { engine, hub, enterScene, exitScene, progress };
+  (window as unknown as { gcg: unknown }).gcg = { engine, hub, enterScene, exitScene, progress, tour: { start: beginTour, stop: stopTour, active: tourActive } };
 }
 
 boot();

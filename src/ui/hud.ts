@@ -12,6 +12,13 @@ export interface HudHandlers {
   onBack(): void;
 }
 
+const L_TOUR = t('Guided tour (3 min)', 'Visite guidée (3 min)');
+let startGuidedTour: (() => void) | null = null;
+/** The title card and the help window both offer the guided tour; main.ts says how to start it. */
+export function onGuidedTour(start: () => void) {
+  startGuidedTour = start;
+}
+
 const L_POINTS = t('Points', 'Points');
 const L_BADGES = t('Badges', 'Badges');
 const L_TRAVEL = t('Travel menu', 'Menu de voyage');
@@ -174,8 +181,11 @@ export function controlsHtml() {
   return `<dl class="keys">
     <dt>${t(
       '<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrows',
-      '<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> (<kbd>Z</kbd> <kbd>Q</kbd> <kbd>S</kbd> <kbd>D</kbd> en AZERTY) ou les flèches',
-    )}</dt><dd>${t('Walk. Hold <kbd>Shift</kbd> to run.', 'Marcher. Maintenez <kbd>Maj</kbd> pour courir.')}</dd>
+      '<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> ou flèches',
+    )}</dt><dd>${t(
+      'Walk. Hold <kbd>Shift</kbd> to run.',
+      'Marcher (<kbd>Z</kbd> <kbd>Q</kbd> <kbd>S</kbd> <kbd>D</kbd> sur un clavier AZERTY). Maintenez <kbd>Maj</kbd> pour courir.',
+    )}</dd>
     <dt>${t('<kbd>←</kbd> <kbd>→</kbd> or drag', '<kbd>←</kbd> <kbd>→</kbd> ou glisser')}</dt><dd>${t(
       'Turn the camera. <kbd>+</kbd> <kbd>−</kbd> or the wheel to zoom.',
       'Tourner la caméra. <kbd>+</kbd> <kbd>−</kbd> ou la molette pour zoomer.',
@@ -202,12 +212,13 @@ export function controlsHtml() {
 }
 
 export function showHelp() {
-  openModal(L_HELP, (body) => {
+  openModal(L_HELP, (body, close) => {
     body.innerHTML = `<h2>${t('How to play', 'Comment jouer')}</h2>
       <p class="lead">${t(
         'Walk the island, find the eight golden sparks, and step through a portal to explore. Inside each place: explore first, then try the challenges, then the quiz.',
         'Parcourez l’île, trouvez les huit étincelles dorées et franchissez un portail pour explorer. Dans chaque lieu : explorez d’abord, puis tentez les défis, puis le quiz.',
       )}</p>
+      <p style="margin:0 0 14px"><button class="btn btn-sm btn-teal" type="button" id="help-tour">${ICON.play} ${L_TOUR}</button></p>
       ${controlsHtml()}
       <h3 style="margin:18px 0 4px;font-size:1.1rem">${t('Settings', 'Réglages')}</h3>
       <div class="toggle-row" id="set-lang-row"><label id="set-lang-label">Language / Langue<small>${t(
@@ -234,6 +245,10 @@ export function showHelp() {
         'Un concept de Ghoussoub Consulting Group, Beyrouth. Illustrations et code originaux. Contenu scientifique vérifié avec la NASA Planetary Fact Sheet, les tables de nucléides de référence et OpenStax Biology 2e.',
       )}</p>`;
     body.querySelector('#set-lang-row')!.appendChild(langSwitch());
+    body.querySelector('#help-tour')!.addEventListener('click', () => {
+      close();
+      startGuidedTour?.();
+    });
     const motion = body.querySelector<HTMLInputElement>('#set-motion')!;
     motion.addEventListener('change', () => {
       settings.setReducedMotion(motion.checked);
@@ -295,12 +310,17 @@ export function showTitle(onStart: () => void) {
       const actions = el('div', { class: 'modal-actions' });
       const start = el('button', { class: 'btn btn-primary', type: 'button', 'data-autofocus': '', 'data-act': 'start' }, t('Start exploring', 'Commencer l’exploration'));
       start.addEventListener('click', () => close());
+      const tour = el('button', { class: 'btn btn-teal', type: 'button', 'data-act': 'tour' }, `${ICON.play} ${L_TOUR}`);
+      tour.addEventListener('click', () => {
+        close();
+        startGuidedTour?.();
+      });
       const how = el('button', { class: 'btn', type: 'button', 'data-act': 'how' }, t('How to play', 'Comment jouer'));
       how.addEventListener('click', () => {
         close();
         showHelp();
       });
-      actions.append(start, how);
+      actions.append(start, tour, how);
       body.appendChild(actions);
     },
     { onClose: onStart, className: 'title' },

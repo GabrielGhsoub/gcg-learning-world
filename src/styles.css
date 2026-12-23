@@ -161,6 +161,9 @@ button:disabled {
   letter-spacing: 0.01em;
   transition: background 0.15s, border-color 0.15s, transform 0.15s;
 }
+a.btn {
+  text-decoration: none;
+}
 .btn:hover:not(:disabled) {
   background: rgb(255 255 255 / 0.13);
   border-color: var(--gold-light);
@@ -536,6 +539,17 @@ kbd {
   from {
     opacity: 0;
   }
+}
+
+/* Language switch: English / Français */
+.lang-switch {
+  flex: none;
+}
+.lang-switch button {
+  min-height: 40px;
+  padding: 0 14px;
+  font-family: var(--font-ui);
+  font-weight: 700;
 }
 
 /* Title card */
@@ -1552,6 +1566,41 @@ body.touch .hud-brand .t2 {
   .dest .sw {
     margin: 0;
   }
+  /* The title card must show its three buttons without scrolling on a phone. */
+  .title-card .dest-row {
+    gap: 6px;
+    margin: 12px 0 2px;
+  }
+  .title-card .dest {
+    padding: 7px 10px;
+  }
+  .title-card .dest .sw {
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+  }
+  .title-card .dest b {
+    display: inline;
+    font-size: 0.9rem;
+  }
+  .title-card .dest small {
+    margin-left: 6px;
+    font-size: 0.76rem;
+  }
+  .title-card h1 {
+    margin: 2px 0 6px;
+  }
+  .title-card .logo-row {
+    margin-bottom: 8px;
+  }
+  .title-card .modal-actions {
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .title-card .modal-actions .btn-primary,
+  .title-card .modal-actions .btn-teal {
+    flex: 1 1 100%;
+  }
   .modal {
     padding: 22px 18px 18px;
   }
@@ -1601,6 +1650,118 @@ body.touch .hud-brand .t2 {
   }
   .travel-item .btn {
     grid-column: 1 / -1;
+  }
+}
+
+/* ---------- Guided tour ---------- */
+.coach {
+  position: absolute;
+  left: calc(12px + var(--safe-left));
+  bottom: calc(12px + var(--safe-bottom));
+  width: min(380px, calc(100vw - 24px));
+  z-index: 12;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--glass-strong);
+  border: 1px solid var(--gold);
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.4);
+}
+body.in-scene .coach {
+  width: min(380px, calc(100vw - min(400px, 40vw) - 48px));
+}
+.coach-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-family: var(--font-ui);
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.coach-head b {
+  color: var(--gold-light);
+  font-weight: 800;
+}
+.coach-head span {
+  color: var(--muted);
+}
+.coach-text {
+  margin: 8px 0 10px;
+  color: #fff;
+  font-size: 0.98rem;
+  line-height: 1.45;
+}
+.coach-ok {
+  display: inline-flex;
+  vertical-align: -3px;
+  margin-right: 6px;
+  color: var(--ok);
+}
+.coach-ok svg {
+  width: 18px;
+  height: 18px;
+}
+.coach-meter {
+  height: 4px;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 0.14);
+  overflow: hidden;
+}
+.coach-meter i {
+  display: block;
+  height: 100%;
+  background: var(--gold);
+  transition: width 0.3s ease;
+}
+.coach-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+}
+.tour-target {
+  outline: 3px solid var(--yellow) !important;
+  outline-offset: 3px;
+  animation: tour-pulse 1.3s ease-in-out infinite;
+}
+@keyframes tour-pulse {
+  50% {
+    outline-offset: 7px;
+    outline-color: rgb(251 182 27 / 0.45);
+  }
+}
+.tour-end h2 {
+  font-size: clamp(1.5rem, 4.4vw, 2rem);
+  margin: 6px 0 10px;
+}
+@media (max-width: 760px) {
+  .coach,
+  body.in-scene .coach {
+    left: calc(8px + var(--safe-left));
+    right: calc(8px + var(--safe-right));
+    width: auto;
+    padding: 10px 12px;
+  }
+  /* In a place the panel is a bottom sheet: it gets shorter and the tour card sits just above it. */
+  body.tour-on #panel:not(.collapsed) {
+    height: min(40dvh, 360px);
+  }
+  body.in-scene .coach {
+    bottom: calc(min(40dvh, 360px) + 14px + var(--safe-bottom));
+  }
+  body.in-scene #panel.collapsed ~ .coach {
+    bottom: calc(132px + var(--safe-bottom));
+  }
+  body:not(.in-scene) .coach {
+    bottom: calc(150px + var(--safe-bottom));
+  }
+  .coach-text {
+    margin: 6px 0 8px;
+    font-size: 0.92rem;
+  }
+  .coach-actions {
+    margin-top: 8px;
   }
 }
 
