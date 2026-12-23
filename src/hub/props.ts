@@ -200,15 +200,17 @@ function drawSign(c: HTMLCanvasElement, title: string, sub: string, progressText
   g.strokeStyle = '#ba9d6c';
   g.stroke();
   g.textAlign = 'center';
+  // Longer titles (the French ones) are squeezed to stay inside the frame.
+  const fit = c.width - 64;
   g.fillStyle = '#ffffff';
   g.font = '800 66px "Nunito Sans", system-ui, sans-serif';
-  g.fillText(title, c.width / 2, 92);
+  g.fillText(title, c.width / 2, 92, fit);
   g.fillStyle = '#d2b98c';
   g.font = '700 34px "Nunito Sans", system-ui, sans-serif';
-  g.fillText(sub, c.width / 2, 142);
+  g.fillText(sub, c.width / 2, 142, fit);
   g.fillStyle = '#5fd0d3';
   g.font = '700 30px "Nunito Sans", system-ui, sans-serif';
-  g.fillText(progressText, c.width / 2, 186);
+  g.fillText(progressText, c.width / 2, 186, fit);
 }
 
 export function sparkMesh(): THREE.Group {
