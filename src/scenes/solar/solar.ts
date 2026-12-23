@@ -4,7 +4,8 @@ import type { SceneContext, ScienceScene } from '../types';
 import { OrbitRig } from '../rig';
 import { sphereShell, instanced, starfield, disposeScene, brandBackground, roundLambert } from '../voxels';
 import { BODIES, EARTH_G, DROP_H, QUIZ, type Body } from './data';
-import { progress } from '../../core/progress';
+import { progress, badgeName } from '../../core/progress';
+import { tr } from '../../core/i18n';
 import { PLANET_IDS, SOLAR_CHALLENGES } from '../../core/ids';
 import { settings } from '../../core/settings';
 import { fmt, clamp } from '../../core/util';
@@ -16,6 +17,7 @@ import { goalHtml } from '../../ui/panel';
 import { toast } from '../../ui/toast';
 
 const SUN_R = 7;
+const KEPLER_TITLE = tr('Kepler’s third law', 'Troisième loi de Kepler');
 const YEAR_SECONDS = 40;
 
 interface BodyObj {
@@ -68,7 +70,7 @@ export default function createSolar(ctx: SceneContext): ScienceScene {
     }
     const orbitR = body.au ? 10 + 18 * Math.sqrt(body.au) : body.id === 'moon' ? 2.1 : 0;
     const trueR = (body.diameterKm / BODIES[0].diameterKm) * SUN_R;
-    const label = el('div', { class: 'wlabel' }, body.name.replace('The ', ''));
+    const label = el('div', { class: 'wlabel' }, body.short);
     ctx.labels.appendChild(label);
     const o: BodyObj = { body, group, spinner, visR, trueScale: isSun ? 1 : trueR / visR, orbitR, angle0: (body.order ?? 3) * 2.399, label };
     objs.push(o);
@@ -124,7 +126,7 @@ export default function createSolar(ctx: SceneContext): ScienceScene {
     const theta = o.body.id === 'sun' ? rig.theta : Math.atan2(-p.x, -p.z) + 0.75;
     rig.flyTo(null, o.body.id === 'sun' ? 30 : r, theta, 1.2);
     const first = progress.find(`solar:${o.body.id}`);
-    if (first && fromUser) announce(`${o.body.name}. First visit.`);
+    if (first && fromUser) announce(tr(`${o.body.name}. First visit.`, `${o.body.name}. Première visite.`));
     renderChips();
     renderCard();
     renderChallenges();
@@ -195,10 +197,23 @@ export default function createSolar(ctx: SceneContext): ScienceScene {
     const p = planetsFound();
     const c = chalDone();
     let html: string;
-    if (p < 8) html = goalHtml('Next', `Visit all eight planets (${p}/8). Pick one below or tap it.`);
-    else if (c < 4) html = goalHtml('Next', `Solve the challenges (${c}/4).`);
-    else if (!progress.hasBadge('gravity-guru')) html = goalHtml('Next', 'Take the quiz to earn Gravity Guru.');
-    else html = goalHtml('Done', 'All three Solar System badges earned. Press Esc to go back to the island.');
+    const next = tr('Next', 'Ensuite');
+    if (p < 8)
+      html = goalHtml(
+        next,
+        tr(`Visit all eight planets (${p}/8). Pick one below or tap it.`, `Visitez les huit planètes (${p}/8). Choisissez-en une ci-dessous ou touchez-la.`),
+      );
+    else if (c < 4) html = goalHtml(next, tr(`Solve the challenges (${c}/4).`, `Réussissez les défis (${c}/4).`));
+    else if (!progress.hasBadge('gravity-guru'))
+      html = goalHtml(next, tr(`Take the quiz to earn ${badgeName('gravity-guru')}.`, `Faites le quiz pour gagner le badge ${badgeName('gravity-guru')}.`));
+    else
+      html = goalHtml(
+        tr('Done', 'Terminé'),
+        tr(
+          'All three Solar System badges earned. Press Esc to go back to the island.',
+          'Les trois badges du Système solaire sont gagnés. Appuyez sur Échap pour revenir à l’île.',
+        ),
+      );
     ctx.panel.setGoal(html);
   }
 
@@ -208,8 +223,8 @@ export default function createSolar(ctx: SceneContext): ScienceScene {
     for (const o of objs) {
       const b = el(
         'button',
-        { class: `chip ${progress.isFound(`solar:${o.body.id}`) ? 'found' : ''}`, type: 'button', 'aria-pressed': String(o === selected) },
-        `<span class="dot" style="background:${o.body.dot}"></span>${o.body.name.replace('The ', '')}`,
+        { class: `chip ${progress.isFound(`solar:${o.body.id}`) ? 'found' : ''}`, type: 'button', 'aria-pressed': String(o === selected), 'data-body': o.body.id },
+        `<span class="dot" style="background:${o.body.dot}"></span>${o.body.short}`,
       );
       b.addEventListener('click', () => select(o));
       chipsEl.appendChild(b);
@@ -219,41 +234,61 @@ export default function createSolar(ctx: SceneContext): ScienceScene {
   function renderCard() {
     if (!cardEl) return;
     if (!selected) {
-      cardEl.innerHTML = `<div class="card"><h3>Pick a world</h3><p class="muted">Choose one above, or tap it in space. The camera flies there and shows its numbers. Turn with the arrow keys or by dragging; zoom with + and −.</p></div>`;
+      cardEl.innerHTML = `<div class="card"><h3>${tr('Pick a world', 'Choisissez un astre')}</h3><p class="muted">${tr(
+        'Choose one above, or tap it in space. The camera flies there and shows its numbers. Turn with the arrow keys or by dragging; zoom with + and −.',
+        'Choisissez-en un ci-dessus, ou touchez-le dans l’espace. La caméra s’y rend et affiche ses données. Tournez avec les flèches ou en glissant ; zoomez avec + et −.',
+      )}</p></div>`;
       return;
     }
     const b = selected.body;
     const rel = b.diameterKm / 12756;
     const gRel = b.gravity / EARTH_G;
     const years = b.periodDays ? b.periodDays / 365.25 : 0;
+    const xEarth = tr('× Earth', '× la Terre');
     const stats: [string, string, string][] = [
-      ['Diameter', `${fmt(b.diameterKm)} km`, `${rel >= 10 ? fmt(rel, 0) : fmt(rel, 2)} × Earth`],
-      ['Surface gravity', `${fmt(b.gravity, 1)} m/s²`, `${fmt(gRel, 2)} × Earth`],
+      [tr('Diameter', 'Diamètre'), `${fmt(b.diameterKm)} km`, `${rel >= 10 ? fmt(rel, 0) : fmt(rel, 2)} ${xEarth}`],
+      [tr('Surface gravity', 'Pesanteur à la surface'), `${fmt(b.gravity, 1)} m/s²`, `${fmt(gRel, 2)} ${xEarth}`],
     ];
-    if (b.au) stats.push(['From the Sun', `${fmt(b.au, 3)} AU`, `${fmt(b.au * 149.6, 0)} million km`]);
-    if (b.id === 'moon') stats.push(['From Earth', '384,400 km', 'about 30 Earths']);
-    if (b.periodDays) stats.push([b.id === 'moon' ? 'One orbit' : 'Year', years >= 2 ? `${fmt(years, 1)} Earth years` : `${fmt(b.periodDays, 1)} days`, b.id === 'moon' ? 'round Earth' : '']);
-    stats.push([b.id === 'sun' ? 'Spins once in' : 'Day', b.dayHours > 72 ? `${fmt(b.dayHours / 24, 0)} Earth days` : `${fmt(b.dayHours, 1)} hours`, b.retro ? 'spins backwards' : '']);
-    stats.push([b.id === 'sun' ? 'Surface' : 'Mean temperature', `${fmt(b.tempC)} °C`, '']);
-    if (b.moons) stats.push(['Known moons', b.moons, b.moons.includes('+') ? 'still rising' : '']);
+    if (b.au) stats.push([tr('From the Sun', 'Distance au Soleil'), `${fmt(b.au, 3)} ${tr('AU', 'UA')}`, `${fmt(b.au * 149.6, 0)} ${tr('million km', 'millions de km')}`]);
+    if (b.id === 'moon') stats.push([tr('From Earth', 'Distance à la Terre'), tr('384,400 km', '384 400 km'), tr('about 30 Earths', 'environ 30 Terres')]);
+    if (b.periodDays)
+      stats.push([
+        b.id === 'moon' ? tr('One orbit', 'Une orbite') : tr('Year', 'Année'),
+        years >= 2 ? `${fmt(years, 1)} ${tr('Earth years', 'années terrestres')}` : `${fmt(b.periodDays, 1)} ${tr('days', 'jours')}`,
+        b.id === 'moon' ? tr('round Earth', 'autour de la Terre') : '',
+      ]);
+    stats.push([
+      b.id === 'sun' ? tr('Spins once in', 'Un tour sur lui-même en') : tr('Day', 'Jour'),
+      b.dayHours > 72 ? `${fmt(b.dayHours / 24, 0)} ${tr('Earth days', 'jours terrestres')}` : `${fmt(b.dayHours, 1)} ${tr('hours', 'heures')}`,
+      b.retro ? tr('spins backwards', 'tourne à l’envers') : '',
+    ]);
+    stats.push([b.id === 'sun' ? tr('Surface', 'Surface') : tr('Mean temperature', 'Température moyenne'), `${fmt(b.tempC)} °C`, '']);
+    if (b.moons) stats.push([tr('Known moons', 'Lunes connues'), b.moons, b.moons.includes('+') ? tr('still rising', 'en hausse') : '']);
 
-    const kepler = b.au && b.periodDays ? `<p class="small" style="margin-top:10px"><b class="ui">Kepler check:</b> a³ = ${fmt(b.au ** 3, 2)} and T² = ${fmt(years ** 2, 2)} <span class="muted">(a in AU, T in years). They match: T² = a³.</span></p>` : '';
+    const kepler =
+      b.au && b.periodDays
+        ? `<p class="small" style="margin-top:10px">${tr(
+            `<b class="ui">Kepler check:</b> a³ = ${fmt(b.au ** 3, 2)} and T² = ${fmt(years ** 2, 2)} <span class="muted">(a in AU, T in years). They match: T² = a³.</span>`,
+            `<b class="ui">Vérification de Kepler :</b> a³ = ${fmt(b.au ** 3, 2)} et T² = ${fmt(years ** 2, 2)} <span class="muted">(a en UA, T en années). Les deux valeurs concordent : T² = a³.</span>`,
+          )}</p>`
+        : '';
+    const kind = b.kind === 'Star' ? tr('Star', 'Étoile') : b.kind === 'Planet' ? tr('Planet', 'Planète') : tr('Moon', 'Satellite');
 
     cardEl.innerHTML = `<div class="card">
-      <h3>${b.name}<span class="tag">${b.kind}${b.order ? ` ${b.order}` : ''}</span></h3>
+      <h3>${b.name}<span class="tag">${kind}${b.order ? ` ${b.order}` : ''}</span></h3>
       <p>${b.fact}</p>
       <div class="stats">${stats.map(([k, v, e]) => `<div class="stat"><small>${k}</small><b>${v}</b>${e ? `<em>${e}</em>` : ''}</div>`).join('')}</div>
       ${kepler}
     </div>
     <div class="card">
-      <h3 style="font-size:1rem">Your weight here</h3>
-      <div class="range-row"><label for="mass" class="small">Mass</label><input id="mass" type="range" min="30" max="120" step="1" value="${mass}"><output for="mass" class="ui" id="mass-out">${mass} kg</output></div>
+      <h3 style="font-size:1rem">${tr('Your weight here', 'Votre poids ici')}</h3>
+      <div class="range-row"><label for="mass" class="small">${tr('Mass', 'Masse')}</label><input id="mass" type="range" min="30" max="120" step="1" value="${mass}"><output for="mass" class="ui" id="mass-out">${mass} kg</output></div>
       <p class="small" id="weight-out"></p>
     </div>
     <div class="card">
-      <h3 style="font-size:1rem">Drop a ball from ${DROP_H} m</h3>
+      <h3 style="font-size:1rem">${tr(`Drop a ball from ${DROP_H} m`, `Lâchez une balle de ${DROP_H} m de haut`)}</h3>
       <p class="small" id="drop-out"></p>
-      <button class="btn btn-sm" type="button" id="drop-btn">${ICON.play} Drop it</button>
+      <button class="btn btn-sm" type="button" id="drop-btn">${ICON.play} ${tr('Drop it', 'Lâcher')}</button>
       <canvas class="drop-canvas" id="drop-canvas" width="600" height="240" aria-hidden="true"></canvas>
     </div>`;
     const massIn = cardEl.querySelector<HTMLInputElement>('#mass')!;
@@ -261,13 +296,19 @@ export default function createSolar(ctx: SceneContext): ScienceScene {
       mass = Number(massIn.value);
       cardEl.querySelector('#mass-out')!.textContent = `${mass} kg`;
       const W = mass * b.gravity;
-      cardEl.querySelector('#weight-out')!.innerHTML = `<span class="eq">W = m·g = ${mass} × ${fmt(b.gravity, 1)} = ${fmt(W)} N</span><br>On Earth: ${fmt(mass * EARTH_G)} N. Here it would feel like carrying <b>${fmt(W / EARTH_G)} kg</b> on Earth. Your mass is still ${mass} kg.`;
+      cardEl.querySelector('#weight-out')!.innerHTML = tr(
+        `<span class="eq">W = m·g = ${mass} × ${fmt(b.gravity, 1)} = ${fmt(W)} N</span><br>On Earth: ${fmt(mass * EARTH_G)} N. Here it would feel like carrying <b>${fmt(W / EARTH_G)} kg</b> on Earth. Your mass is still ${mass} kg.`,
+        `<span class="eq">P = m·g = ${mass} × ${fmt(b.gravity, 1)} = ${fmt(W)} N</span><br>Sur Terre : ${fmt(mass * EARTH_G)} N. Ici, vous auriez l’impression de porter <b>${fmt(W / EARTH_G)} kg</b> sur Terre. Votre masse reste ${mass} kg.`,
+      );
     };
     massIn.addEventListener('input', upd);
     upd();
     const t = Math.sqrt((2 * DROP_H) / b.gravity);
     const tE = Math.sqrt((2 * DROP_H) / EARTH_G);
-    cardEl.querySelector('#drop-out')!.innerHTML = `<span class="eq">t = √(2h/g) = √(2 × ${DROP_H} ÷ ${fmt(b.gravity, 1)}) = ${fmt(t, 2)} s</span><br>On Earth it takes ${fmt(tE, 2)} s.`;
+    cardEl.querySelector('#drop-out')!.innerHTML = `<span class="eq">t = √(2h/g) = √(2 × ${DROP_H} ÷ ${fmt(b.gravity, 1)}) = ${fmt(t, 2)} s</span><br>${tr(
+      `On Earth it takes ${fmt(tE, 2)} s.`,
+      `Sur Terre, il faut ${fmt(tE, 2)} s.`,
+    )}`;
     const canvas = cardEl.querySelector<HTMLCanvasElement>('#drop-canvas')!;
     drawDrop(canvas, b, 0);
     cardEl.querySelector('#drop-btn')!.addEventListener('click', () => animateDrop(canvas, b));
@@ -282,8 +323,8 @@ export default function createSolar(ctx: SceneContext): ScienceScene {
     const top = 30;
     const floor = H - 24;
     const lanes: [string, number, string][] = [
-      ['Earth', EARTH_G, '#5fd0d3'],
-      [b.name.replace('The ', ''), b.gravity, b.dot],
+      [tr('Earth', 'Terre'), EARTH_G, '#5fd0d3'],
+      [b.short, b.gravity, b.dot],
     ];
     lanes.forEach(([name, gv, col], i) => {
       const x = W * (0.3 + i * 0.4);
@@ -334,34 +375,64 @@ export default function createSolar(ctx: SceneContext): ScienceScene {
   const finds: FindChallenge[] = [
     {
       id: 'weigh',
-      title: 'Mystery weigh-in',
-      text: 'A 60 kg student stands on a scale and it reads 222 N. Which world are they on? Fly there, then check.',
+      title: tr('Mystery weigh-in', 'Pesée mystère'),
+      text: tr(
+        'A 60 kg student stands on a scale and it reads 222 N. Which world are they on? Fly there, then check.',
+        'Un élève de 60 kg monte sur une balance qui indique 222 N. Sur quel astre se trouve-t-il ? Allez-y, puis vérifiez.',
+      ),
       accept: ['mercury', 'mars'],
-      right: 'Yes: g = W ÷ m = 222 ÷ 60 = 3.7 m/s². Mercury and Mars both have g = 3.7 m/s²: Mars is wider but less dense.',
-      wrong: (p) => `Not there: on ${p.name.replace('The ', '')}, 60 kg weighs ${fmt(60 * p.gravity)} N. Work out g = W ÷ m first.`,
+      right: tr(
+        'Yes: g = W ÷ m = 222 ÷ 60 = 3.7 m/s². Mercury and Mars both have g = 3.7 m/s²: Mars is wider but less dense.',
+        'Oui : g = P ÷ m = 222 ÷ 60 = 3,7 m/s². Mercure et Mars ont toutes deux g = 3,7 m/s² : Mars est plus large mais moins dense.',
+      ),
+      wrong: (p) =>
+        tr(
+          `Not there: ${p.at}, 60 kg weighs ${fmt(60 * p.gravity)} N. Work out g = W ÷ m first.`,
+          `Pas ici : ${p.at}, 60 kg pèsent ${fmt(60 * p.gravity)} N. Calculez d’abord g = P ÷ m.`,
+        ),
     },
     {
       id: 'drop',
-      title: 'Slow fall',
-      text: 'A ball dropped from 2 m takes 1.58 s to land. Where are you?',
+      title: tr('Slow fall', 'Chute lente'),
+      text: tr('A ball dropped from 2 m takes 1.58 s to land. Where are you?', 'Une balle lâchée de 2 m met 1,58 s à toucher le sol. Où êtes-vous ?'),
       accept: ['moon'],
-      right: 'Right: g = 2h ÷ t² = 4 ÷ 1.58² ≈ 1.6 m/s², the Moon.',
-      wrong: (p) => `Not quite: there it would take ${fmt(Math.sqrt(4 / p.gravity), 2)} s. Rearrange t = √(2h/g) to get g = 2h ÷ t².`,
+      right: tr('Right: g = 2h ÷ t² = 4 ÷ 1.58² ≈ 1.6 m/s², the Moon.', 'Exact : g = 2h ÷ t² = 4 ÷ 1,58² ≈ 1,6 m/s², c’est la Lune.'),
+      wrong: (p) =>
+        tr(
+          `Not quite: there it would take ${fmt(Math.sqrt(4 / p.gravity), 2)} s. Rearrange t = √(2h/g) to get g = 2h ÷ t².`,
+          `Pas tout à fait : là-bas, il faudrait ${fmt(Math.sqrt(4 / p.gravity), 2)} s. Transformez t = √(2h/g) pour obtenir g = 2h ÷ t².`,
+        ),
     },
     {
       id: 'longday',
-      title: 'A day longer than a year',
-      text: 'On one planet, a day (sunrise to sunrise) lasts longer than its year. Find it.',
+      title: tr('A day longer than a year', 'Un jour plus long qu’une année'),
+      text: tr(
+        'On one planet, a day (sunrise to sunrise) lasts longer than its year. Find it.',
+        'Sur une planète, un jour (d’un lever de Soleil au suivant) dure plus longtemps que son année. Trouvez-la.',
+      ),
       accept: ['mercury'],
-      right: 'Yes: Mercury’s day is 176 Earth days and its year only 88. Venus is close, but its day (117 days) is still shorter than its year (225 days).',
-      wrong: (p) =>
-        `${p.name.replace('The ', '')}: day ${p.dayHours > 72 ? `${fmt(p.dayHours / 24)} days` : `${fmt(p.dayHours, 1)} hours`}, year ${p.periodDays ? `${fmt(p.periodDays)} days` : 'n/a'}. Compare the two in each card.`,
+      right: tr(
+        'Yes: Mercury’s day is 176 Earth days and its year only 88. Venus is close, but its day (117 days) is still shorter than its year (225 days).',
+        'Oui : sur Mercure, le jour dure 176 jours terrestres et l’année seulement 88. Vénus n’en est pas loin, mais son jour (117 jours) reste plus court que son année (225 jours).',
+      ),
+      wrong: (p) => {
+        const days = tr('days', 'jours');
+        const day = p.dayHours > 72 ? `${fmt(p.dayHours / 24)} ${days}` : `${fmt(p.dayHours, 1)} ${tr('hours', 'heures')}`;
+        const year = p.periodDays ? `${fmt(p.periodDays)} ${days}` : tr('n/a', 'sans objet');
+        return tr(
+          `${p.short}: day ${day}, year ${year}. Compare the two in each card.`,
+          `${p.short} : jour ${day}, année ${year}. Comparez les deux dans chaque fiche.`,
+        );
+      },
     },
   ];
 
   function renderChallenges() {
     if (!chalEl) return;
-    chalEl.innerHTML = `<p class="muted small">Use the numbers in the Explore cards. For the first three, fly to your answer and press Check.</p>`;
+    chalEl.innerHTML = `<p class="muted small">${tr(
+      'Use the numbers in the Explore cards. For the first three, fly to your answer and press Check.',
+      'Servez-vous des données des fiches de l’onglet Explorer. Pour les trois premiers, allez sur votre réponse et appuyez sur Vérifier.',
+    )}</p>`;
     finds.forEach((c, i) => {
       const done = progress.isDone(`solar:${c.id}`);
       const card = el(
@@ -371,19 +442,19 @@ export default function createSolar(ctx: SceneContext): ScienceScene {
       );
       const inner = card.children[1] as HTMLElement;
       const fb = card.querySelector('.fb') as HTMLElement;
-      if (done) fb.innerHTML = `<div class="feedback ok"><strong>Solved.</strong> ${c.right}</div>`;
+      if (done) fb.innerHTML = `<div class="feedback ok"><strong>${tr('Solved.', 'Réussi.')}</strong> ${c.right}</div>`;
       else {
-        const btn = el('button', { class: 'btn btn-sm btn-teal', type: 'button' }, selected ? `Check: is it ${selected.body.name.replace('The ', '')}?` : 'Pick a world first');
+        const btn = el('button', { class: 'btn btn-sm btn-teal', type: 'button' }, selected ? tr(`Check: is it ${selected.body.the}?`, `Vérifier : est-ce ${selected.body.the} ?`) : tr('Pick a world first', 'Choisissez d’abord un astre'));
         btn.disabled = !selected;
         btn.addEventListener('click', () => {
           if (!selected) return;
           if (c.accept.includes(selected.body.id)) {
             progress.complete(`solar:${c.id}`);
-            toast({ title: 'Challenge solved', body: c.title, icon: ICON.check, duration: 3500 });
+            toast({ title: tr('Challenge solved', 'Défi réussi'), body: c.title, icon: ICON.check, duration: 3500 });
             renderChallenges();
             updateGoal();
             ctx.panel.updateCounts();
-          } else fb.innerHTML = `<div class="feedback bad"><strong>Try again.</strong> ${c.wrong(selected.body)}</div>`;
+          } else fb.innerHTML = `<div class="feedback bad"><strong>${tr('Try again.', 'Réessayez.')}</strong> ${c.wrong(selected.body)}</div>`;
         });
         inner.insertBefore(btn, fb);
       }
@@ -395,11 +466,21 @@ export default function createSolar(ctx: SceneContext): ScienceScene {
     const k = el(
       'div',
       { class: `challenge ${kDone ? 'done' : ''}` },
-      `<div class="num">${kDone ? '✓' : 4}</div><div><h4>Kepler’s third law</h4>
-       <p>Mars is 1.524 AU from the Sun. Use T² = a³ (T in Earth years, a in AU) to find the length of its year, to 2 decimals.</p>
-       <div class="row"><label class="sr-only" for="kep">Mars year in Earth years</label><input id="kep" class="num-input" type="number" step="0.01" inputmode="decimal" placeholder="years" ${kDone ? 'value="1.88" disabled' : ''}>
-       <button class="btn btn-sm btn-teal" type="button" id="kep-btn" ${kDone ? 'disabled' : ''}>Check</button></div>
-       <div class="fb" aria-live="polite">${kDone ? '<div class="feedback ok"><strong>Solved.</strong> T = 1.524^1.5 ≈ 1.88 years, which is 687 days: exactly NASA’s value.</div>' : ''}</div></div>`,
+      `<div class="num">${kDone ? '✓' : 4}</div><div><h4>${KEPLER_TITLE}</h4>
+       <p>${tr(
+         'Mars is 1.524 AU from the Sun. Use T² = a³ (T in Earth years, a in AU) to find the length of its year, to 2 decimals.',
+         'Mars est à 1,524 UA du Soleil. Utilisez T² = a³ (T en années terrestres, a en UA) pour trouver la durée de son année, à 2 décimales près.',
+       )}</p>
+       <div class="row"><label class="sr-only" for="kep">${tr('Mars year in Earth years', 'Année de Mars en années terrestres')}</label><input id="kep" class="num-input" type="number" step="0.01" inputmode="decimal" placeholder="${tr('years', 'années')}" ${kDone ? 'value="1.88" disabled' : ''}>
+       <button class="btn btn-sm btn-teal" type="button" id="kep-btn" ${kDone ? 'disabled' : ''}>${tr('Check', 'Vérifier')}</button></div>
+       <div class="fb" aria-live="polite">${
+         kDone
+           ? `<div class="feedback ok"><strong>${tr('Solved.', 'Réussi.')}</strong> ${tr(
+               'T = 1.524^1.5 ≈ 1.88 years, which is 687 days: exactly NASA’s value.',
+               'T = 1,524^1,5 ≈ 1,88 an, soit 687 jours : exactement la valeur de la NASA.',
+             )}</div>`
+           : ''
+       }</div></div>`,
     );
     chalEl.appendChild(k);
     if (!kDone) {
@@ -408,19 +489,25 @@ export default function createSolar(ctx: SceneContext): ScienceScene {
       const check = () => {
         const v = parseFloat(input.value.replace(',', '.'));
         if (Number.isNaN(v)) {
-          fb.innerHTML = '<div class="feedback bad">Type a number of years first.</div>';
+          fb.innerHTML = `<div class="feedback bad">${tr('Type a number of years first.', 'Saisissez d’abord un nombre d’années.')}</div>`;
           return;
         }
         if (v >= 1.85 && v <= 1.91) {
           progress.complete('solar:kepler');
-          toast({ title: 'Challenge solved', body: 'Kepler’s third law', icon: ICON.check, duration: 3500 });
+          toast({ title: tr('Challenge solved', 'Défi réussi'), body: KEPLER_TITLE, icon: ICON.check, duration: 3500 });
           renderChallenges();
           updateGoal();
           ctx.panel.updateCounts();
         } else if (Math.abs(v - 3.54) < 0.1) {
-          fb.innerHTML = '<div class="feedback bad"><strong>Nearly.</strong> 3.54 is a³, which equals T². Now take the square root.</div>';
+          fb.innerHTML = `<div class="feedback bad"><strong>${tr('Nearly.', 'Presque.')}</strong> ${tr(
+            '3.54 is a³, which equals T². Now take the square root.',
+            '3,54 est a³, qui est égal à T². Prenez maintenant la racine carrée.',
+          )}</div>`;
         } else {
-          fb.innerHTML = '<div class="feedback bad"><strong>Not yet.</strong> Cube 1.524, then take the square root: T = √(a³).</div>';
+          fb.innerHTML = `<div class="feedback bad"><strong>${tr('Not yet.', 'Pas encore.')}</strong> ${tr(
+            'Cube 1.524, then take the square root: T = √(a³).',
+            'Élevez 1,524 au cube, puis prenez la racine carrée : T = √(a³).',
+          )}</div>`;
         }
       };
       k.querySelector('#kep-btn')!.addEventListener('click', check);
@@ -433,36 +520,55 @@ export default function createSolar(ctx: SceneContext): ScienceScene {
   ctx.panel.open([
     {
       id: 'explore',
-      label: 'Explore',
+      label: tr('Explore', 'Explorer'),
       count: () => `${planetsFound()}/8`,
       build: (body) => {
-        body.innerHTML = `<div class="note"><b class="ui">Not to scale.</b> Sizes and distances are squeezed so everything fits. For real: if Earth were a 1 cm marble, the Sun would be 1.09 m wide and 117 m away, and Neptune 3.5 km away.</div>`;
+        body.innerHTML = `<div class="note">${tr(
+          '<b class="ui">Not to scale.</b> Sizes and distances are squeezed so everything fits. For real: if Earth were a 1 cm marble, the Sun would be 1.09 m wide and 117 m away, and Neptune 3.5 km away.',
+          '<b class="ui">Pas à l’échelle.</b> Les tailles et les distances sont resserrées pour que tout tienne à l’écran. En vrai : si la Terre était une bille de 1 cm, le Soleil ferait 1,09 m de large et serait à 117 m, et Neptune à 3,5 km.',
+        )}</div>`;
         const tools = el('div', { class: 'row' });
         const seg = el(
           'div',
-          { class: 'seg', role: 'group', 'aria-label': 'Planet sizes' },
-          `<button type="button" aria-pressed="true" data-v="0">Squeezed sizes</button><button type="button" aria-pressed="false" data-v="1">True to the Sun</button>`,
+          { class: 'seg', role: 'group', 'aria-label': tr('Planet sizes', 'Taille des planètes') },
+          `<button type="button" aria-pressed="true" data-v="0">${tr('Squeezed sizes', 'Tailles resserrées')}</button><button type="button" aria-pressed="false" data-v="1">${tr('True to the Sun', 'À l’échelle du Soleil')}</button>`,
         );
         seg.querySelectorAll('button').forEach((b) =>
           b.addEventListener('click', () => {
             trueSizes = b.dataset.v === '1';
             seg.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-            announce(trueSizes ? 'True sizes: planets shown at their real size compared with the Sun.' : 'Squeezed sizes.');
+            announce(
+              trueSizes
+                ? tr(
+                    'True sizes: planets shown at their real size compared with the Sun.',
+                    'Tailles réelles : les planètes sont montrées à leur vraie taille par rapport au Soleil.',
+                  )
+                : tr('Squeezed sizes.', 'Tailles resserrées.'),
+            );
             if (selected && selected.body.id !== 'sun') {
               const s = trueSizes ? selected.trueScale : 1;
               rig.flyTo(null, Math.max(selected.visR * s * 4.2, 0.9));
             }
-            if (trueSizes) toast({ title: 'True sizes', body: 'Planets now have their real size compared with the Sun. Earth is 109 times narrower than the Sun.', duration: 5000 });
+            if (trueSizes)
+              toast({
+                title: tr('True sizes', 'Tailles réelles'),
+                body: tr(
+                  'Planets now have their real size compared with the Sun. Earth is 109 times narrower than the Sun.',
+                  'Les planètes ont maintenant leur vraie taille par rapport au Soleil. La Terre est 109 fois moins large que le Soleil.',
+                ),
+                duration: 5000,
+              });
           }),
         );
         playBtn = el('button', { class: 'btn btn-sm', type: 'button' }) as HTMLButtonElement;
-        const syncPlay = () => (playBtn.innerHTML = playing ? `${ICON.pause} Pause orbits` : `${ICON.play} Play orbits`);
+        const syncPlay = () =>
+          (playBtn.innerHTML = playing ? `${ICON.pause} ${tr('Pause orbits', 'Mettre les orbites en pause')}` : `${ICON.play} ${tr('Play orbits', 'Lancer les orbites')}`);
         syncPlay();
         playBtn.addEventListener('click', () => {
           playing = !playing;
           syncPlay();
         });
-        const ov = el('button', { class: 'btn btn-sm', type: 'button' }, `${ICON.target} Whole system`);
+        const ov = el('button', { class: 'btn btn-sm', type: 'button' }, `${ICON.target} ${tr('Whole system', 'Vue d’ensemble')}`);
         ov.addEventListener('click', () => {
           overview();
           renderChips();
@@ -470,7 +576,7 @@ export default function createSolar(ctx: SceneContext): ScienceScene {
         });
         tools.append(seg, playBtn, ov);
         body.appendChild(tools);
-        chipsEl = el('div', { class: 'chips', role: 'group', 'aria-label': 'Worlds' });
+        chipsEl = el('div', { class: 'chips', role: 'group', 'aria-label': tr('Worlds', 'Astres') });
         body.appendChild(chipsEl);
         cardEl = el('div', { 'aria-live': 'polite' });
         body.appendChild(cardEl);
@@ -480,7 +586,7 @@ export default function createSolar(ctx: SceneContext): ScienceScene {
     },
     {
       id: 'challenges',
-      label: 'Challenges',
+      label: tr('Challenges', 'Défis'),
       count: () => `${chalDone()}/4`,
       build: (body) => {
         chalEl = body;
@@ -489,7 +595,7 @@ export default function createSolar(ctx: SceneContext): ScienceScene {
     },
     {
       id: 'quiz',
-      label: 'Quiz',
+      label: tr('Quiz', 'Quiz'),
       count: () => (progress.hasBadge('gravity-guru') ? '✓' : ''),
       build: (body) =>
         mountQuiz(body, 'solar', QUIZ, () => {
