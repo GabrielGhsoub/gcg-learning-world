@@ -14,8 +14,11 @@ export interface Question {
   why: string;
 }
 
+/** The badge each quiz earns. */
+const QUIZ_BADGE: Record<SceneId, string> = { solar: 'gravity-guru', atom: 'atomic-ace', cell: 'cell-scholar' };
+
 export function mountQuiz(root: HTMLElement, scene: SceneId, questions: Question[], onChange?: () => void) {
-  const badge = BADGES.find((b) => b.scene === scene && b.id.match(/guru|ace|scholar/))!;
+  const badge = BADGES.find((b) => b.id === QUIZ_BADGE[scene])!;
 
   const intro = () => {
     const best = progress.quizBest(scene);
