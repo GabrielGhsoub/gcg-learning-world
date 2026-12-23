@@ -3,8 +3,9 @@ import * as THREE from 'three';
 import type { SceneContext, ScienceScene } from '../types';
 import { OrbitRig } from '../rig';
 import { disposeScene, brandBackground } from '../voxels';
-import { ELEMENTS, SPECIAL, BUILDS, QUIZ, shells, ionSymbol, groupHint, SHELL_CAP } from './data';
-import { progress } from '../../core/progress';
+import { ELEMENTS, SPECIAL, BUILDS, QUIZ, shells, ionSymbol, groupHint, isotope, SHELL_CAP } from './data';
+import { progress, badgeName } from '../../core/progress';
+import { tr, count } from '../../core/i18n';
 import { ATOM_BUILDS, ATOM_ELEMENTS_NEEDED } from '../../core/ids';
 import { settings } from '../../core/settings';
 import { mulberry32 } from '../../core/util';
@@ -20,6 +21,7 @@ const MAX_N = 30;
 const MAX_E = 20;
 const SHELL_R = [3.4, 5.2, 7.0, 8.8];
 const NUC = 0.55; // spacing of nucleon cubes
+const SHELL_NAMES = SHELL_R.map((_, i) => tr(`Shell ${i + 1}:`, `Couche ${i + 1} :`));
 
 /**
  * Where each nucleon sits, in the order they fill the nucleus. Each new one goes a little further
@@ -110,8 +112,8 @@ export default function createAtom(ctx: SceneContext): ScienceScene {
   scene.add(cloud);
 
   // Labels.
-  const nucLabel = el('div', { class: 'wlabel' }, 'Nucleus');
-  const shellLabels = SHELL_R.map((_, i) => el('div', { class: 'wlabel' }, `Shell ${i + 1}`));
+  const nucLabel = el('div', { class: 'wlabel' }, tr('Nucleus', 'Noyau'));
+  const shellLabels = SHELL_R.map((_, i) => el('div', { class: 'wlabel' }, tr(`Shell ${i + 1}`, `Couche ${i + 1}`)));
   ctx.labels.append(nucLabel, ...shellLabels);
 
   // ---- State ----
@@ -208,26 +210,59 @@ export default function createAtom(ctx: SceneContext): ScienceScene {
   function stability(): { cls: 'ok' | 'warn' | 'bad'; label: string; note: string } {
     const E = elem();
     if (!E) {
-      if (n > 0) return { cls: 'warn', label: 'No element yet', note: 'Just neutrons. A lone neutron decays in about 15 minutes. Add a proton to make an element.' };
-      return { cls: 'warn', label: 'Empty', note: e > 0 ? 'Electrons alone are not an atom. Add a proton.' : 'Add a proton to start.' };
+      if (n > 0)
+        return {
+          cls: 'warn',
+          label: tr('No element yet', 'Pas encore d’élément'),
+          note: tr(
+            'Just neutrons. A lone neutron decays in about 15 minutes. Add a proton to make an element.',
+            'Seulement des neutrons. Un neutron isolé se désintègre en 15 minutes environ. Ajoutez un proton pour former un élément.',
+          ),
+        };
+      return {
+        cls: 'warn',
+        label: tr('Empty', 'Vide'),
+        note:
+          e > 0
+            ? tr('Electrons alone are not an atom. Add a proton.', 'Des électrons seuls ne font pas un atome. Ajoutez un proton.')
+            : tr('Add a proton to start.', 'Ajoutez un proton pour commencer.'),
+      };
     }
     const key = `${E.sym}-${A()}`;
-    if (E.stable.includes(A())) return { cls: 'ok', label: 'Stable nucleus', note: SPECIAL[key] ?? `${E.name}-${A()} is one of the stable forms of ${E.name.toLowerCase()}.` };
-    if (SPECIAL[key]) return { cls: 'warn', label: 'Radioactive', note: SPECIAL[key] };
+    const iso = isotope(E.name, A());
+    if (E.stable.includes(A()))
+      return {
+        cls: 'ok',
+        label: tr('Stable nucleus', 'Noyau stable'),
+        note: SPECIAL[key] ?? tr(`${iso} is one of the stable forms ${E.of}.`, `${iso} : l’une des formes stables ${E.of}.`),
+      };
+    if (SPECIAL[key]) return { cls: 'warn', label: tr('Radioactive', 'Radioactif'), note: SPECIAL[key] };
     const best = E.stable.reduce((a, b) => (Math.abs(b - A()) < Math.abs(a - A()) ? b : a));
     const want = best - p;
+    const counts = E.stable.map((m) => m - p).join(tr(' or ', ' ou '));
     return {
       cls: 'bad',
-      label: 'Unstable nucleus',
-      note: `This nucleus would fall apart or decay. Stable ${E.name.toLowerCase()} has ${E.stable.map((m) => m - p).join(' or ')} neutrons: try ${want}.`,
+      label: tr('Unstable nucleus', 'Noyau instable'),
+      note: tr(
+        `This nucleus would fall apart or decay. Stable forms ${E.of} have ${counts} neutrons: try ${want}.`,
+        `Ce noyau se briserait ou se désintégrerait. Les formes stables ${E.of} ont ${counts} neutrons : essayez ${want}.`,
+      ),
     };
   }
 
   function chargeText() {
     const qn = p - e;
     if (p === 0) return '';
-    if (qn === 0) return 'Neutral atom: protons = electrons.';
-    return qn > 0 ? `Positive ion (cation): ${qn} more proton${qn > 1 ? 's' : ''} than electrons, charge ${qn}+.` : `Negative ion (anion): ${-qn} more electron${qn < -1 ? 's' : ''} than protons, charge ${-qn}−.`;
+    if (qn === 0) return tr('Neutral atom: protons = electrons.', 'Atome neutre : protons = électrons.');
+    return qn > 0
+      ? tr(
+          `Positive ion (cation): ${qn} more proton${qn > 1 ? 's' : ''} than electrons, charge ${qn}+.`,
+          `Ion positif (cation) : ${qn} proton${qn > 1 ? 's' : ''} de plus que d’électrons, charge ${qn}+.`,
+        )
+      : tr(
+          `Negative ion (anion): ${-qn} more electron${qn < -1 ? 's' : ''} than protons, charge ${-qn}−.`,
+          `Ion négatif (anion) : ${-qn} électron${qn < -1 ? 's' : ''} de plus que de protons, charge ${-qn}−.`,
+        );
   }
 
   let tileEl: HTMLElement;
@@ -246,22 +281,24 @@ export default function createAtom(ctx: SceneContext): ScienceScene {
         tileEl.innerHTML = `<span class="z">${p}</span><span class="a">${A()}</span><span class="sym">${ionSymbol(E.sym, qn)}</span><span class="nm">${E.name}</span>`;
       } else {
         tileEl.className = 'el-tile empty';
-        tileEl.innerHTML = '<span class="sym">?</span><span class="nm">no element</span>';
+        tileEl.innerHTML = `<span class="sym">?</span><span class="nm">${tr('no element', 'aucun élément')}</span>`;
       }
     }
     if (readEl) {
       const st = stability();
       const sh = shells(e);
       readEl.innerHTML = `
-        <div class="big">${E ? `<span class="nuc"><sup>${A()}</sup><sub>${p}</sub></span>${ionSymbol(E.sym, qn)}` : '—'}</div>
-        <div>${E ? `${E.name}-${A()}` : 'Add protons to choose an element'}</div>
+        <div class="big">${E ? `<span class="nuc"><sup>${A()}</sup><sub>${p}</sub></span>${ionSymbol(E.sym, qn)}` : '?'}</div>
+        <div>${E ? isotope(E.name, A()) : tr('Add protons to choose an element', 'Ajoutez des protons pour choisir un élément')}</div>
         <div><span class="status-pill ${st.cls}">${st.label}</span></div>
-        <div class="small muted">Z = ${p} protons · A = ${A()} · N = ${n} neutrons</div>`;
+        <div class="small muted">Z = ${count(p, 'proton', 'protons', 'proton', 'protons')} · A = ${A()} · N = ${count(n, 'neutron', 'neutrons', 'neutron', 'neutrons')}</div>`;
       const info = document.getElementById('atom-info');
       if (info)
         info.innerHTML = `<p class="small">${st.note}</p>
           ${E ? `<p class="small">${chargeText()}</p>` : ''}
-          <p class="small"><b class="ui">Electron shells:</b> ${sh.length ? sh.join(', ') : 'none'}${e > 0 && p === e ? ` (${sh[sh.length - 1]} in the outer shell)` : ''}.${E && p === e ? ` ${groupHint(p)}.` : ''}</p>`;
+          <p class="small"><b class="ui">${tr('Electron shells:', 'Couches électroniques :')}</b> ${sh.length ? sh.join(', ') : tr('none', 'aucune')}${
+            e > 0 && p === e ? ` (${tr(`${sh[sh.length - 1]} in the outer shell`, `${sh[sh.length - 1]} sur la couche externe`)})` : ''
+          }.${E && p === e ? ` ${groupHint(p)}.` : ''}</p>`;
     }
     if (countEls.p) {
       countEls.p.value = String(p);
@@ -285,7 +322,15 @@ export default function createAtom(ctx: SceneContext): ScienceScene {
         const E2 = ELEMENTS[z - 1];
         const found = progress.isFound(`atom:el:${z}`);
         ptEl.appendChild(
-          el('span', { class: `${found ? 'found' : ''} ${z === p ? 'cur' : ''}`, title: `${E2.name}${found ? ' (built)' : ''}`, 'aria-label': `${E2.name}${found ? ', built' : ''}${z === p ? ', current' : ''}` }, E2.sym),
+          el(
+            'span',
+            {
+              class: `${found ? 'found' : ''} ${z === p ? 'cur' : ''}`,
+              title: `${E2.name}${found ? tr(' (built)', ' (construit)') : ''}`,
+              'aria-label': `${E2.name}${found ? tr(', built', ', construit') : ''}${z === p ? tr(', current', ', actuel') : ''}`,
+            },
+            E2.sym,
+          ),
         );
       });
     }
@@ -298,11 +343,21 @@ export default function createAtom(ctx: SceneContext): ScienceScene {
     // Discoveries and builds (not for the helium atom shown on arrival).
     const E = elem();
     if (!silent && E && p === e && E.stable.includes(A())) {
-      if (progress.find(`atom:el:${p}`)) toast({ title: `New element: ${E.name}`, body: `${E.name}-${A()} is stable and neutral. ${progress.countFound('atom:el:')} of ${ATOM_ELEMENTS_NEEDED} for Element Collector.`, duration: 4000 });
+      if (progress.find(`atom:el:${p}`)) {
+        const got = progress.countFound('atom:el:');
+        toast({
+          title: tr(`New element: ${E.name}`, `Nouvel élément : ${E.name}`),
+          body: tr(
+            `${isotope(E.name, A())} is stable and neutral. ${got} of ${ATOM_ELEMENTS_NEEDED} for ${badgeName('element-collector')}.`,
+            `${isotope(E.name, A())} est stable et neutre. ${got} sur ${ATOM_ELEMENTS_NEEDED} pour le badge ${badgeName('element-collector')}.`,
+          ),
+          duration: 4000,
+        });
+      }
     }
     for (const b of BUILDS) {
       if (!silent && p === b.p && n === b.n && e === b.e && progress.complete(`atom:${b.id}`)) {
-        toast({ title: `Build complete: ${b.title}`, body: b.done, icon: ICON.check, duration: 6500 });
+        toast({ title: tr(`Build complete: ${b.title}`, `Construction réussie : ${b.title}`), body: b.done, icon: ICON.check, duration: 6500 });
         renderBuilds();
       }
     }
@@ -310,7 +365,8 @@ export default function createAtom(ctx: SceneContext): ScienceScene {
     updateGoal();
     ctx.panel.updateCounts();
     const st = stability();
-    if (!silent) announce(`${what}. ${E ? `${E.name}-${A()}${p !== e ? `, charge ${p - e > 0 ? '+' : ''}${p - e}` : ''}` : 'No element'}. ${st.label}.`);
+    if (!silent)
+      announce(`${what}. ${E ? `${isotope(E.name, A())}${p !== e ? `, charge ${p - e > 0 ? '+' : ''}${p - e}` : ''}` : tr('No element', 'Aucun élément')}. ${st.label}.`);
   }
 
   function adjust(kind: 'p' | 'n' | 'e', d: number) {
@@ -318,7 +374,9 @@ export default function createAtom(ctx: SceneContext): ScienceScene {
     if (kind === 'n') n = Math.max(0, Math.min(MAX_N, n + d));
     if (kind === 'e') e = Math.max(0, Math.min(MAX_E, e + d));
     if (kind === 'p' || kind === 'n') lastA = Math.min(lastA, p + n);
-    changed(`${d > 0 ? 'Added' : 'Removed'} ${kind === 'p' ? 'a proton' : kind === 'n' ? 'a neutron' : 'an electron'}`);
+    const en = kind === 'p' ? 'a proton' : kind === 'n' ? 'a neutron' : 'an electron';
+    const fr = kind === 'p' ? 'Un proton' : kind === 'n' ? 'Un neutron' : 'Un électron';
+    changed(tr(`${d > 0 ? 'Added' : 'Removed'} ${en}`, `${fr} ${d > 0 ? 'ajouté' : 'retiré'}`));
   }
 
   function setState(np: number, nn: number, ne: number, silent = false) {
@@ -326,7 +384,7 @@ export default function createAtom(ctx: SceneContext): ScienceScene {
     n = nn;
     e = ne;
     lastA = 0;
-    changed('Atom set', silent);
+    changed(tr('Atom set', 'Atome défini'), silent);
   }
 
   const offPress = ctx.input.onPress((code, ev) => {
@@ -342,28 +400,57 @@ export default function createAtom(ctx: SceneContext): ScienceScene {
     const f = progress.countFound('atom:el:');
     const b = buildsDone();
     let html: string;
-    if (p === 0) html = goalHtml('Start', 'Add a proton. The number of protons decides the element.');
-    else if (f < ATOM_ELEMENTS_NEEDED && !progress.hasBadge('element-collector')) html = goalHtml('Next', `Build stable, neutral atoms of different elements (${f}/${ATOM_ELEMENTS_NEEDED}).`);
-    else if (b < BUILDS.length) html = goalHtml('Next', `Try the builds in Challenges (${b}/${BUILDS.length}).`);
-    else if (!progress.hasBadge('atomic-ace')) html = goalHtml('Next', 'Take the quiz to earn Atomic Ace.');
-    else html = goalHtml('Done', 'All three atom badges earned. Press Esc to go back to the island.');
+    const next = tr('Next', 'Ensuite');
+    if (p === 0)
+      html = goalHtml(
+        tr('Start', 'Départ'),
+        tr('Add a proton. The number of protons decides the element.', 'Ajoutez un proton. C’est le nombre de protons qui détermine l’élément.'),
+      );
+    else if (f < ATOM_ELEMENTS_NEEDED && !progress.hasBadge('element-collector'))
+      html = goalHtml(
+        next,
+        tr(
+          `Build stable, neutral atoms of different elements (${f}/${ATOM_ELEMENTS_NEEDED}).`,
+          `Construisez des atomes stables et neutres d’éléments différents (${f}/${ATOM_ELEMENTS_NEEDED}).`,
+        ),
+      );
+    else if (b < BUILDS.length)
+      html = goalHtml(next, tr(`Try the builds in Challenges (${b}/${BUILDS.length}).`, `Essayez les constructions de l’onglet Défis (${b}/${BUILDS.length}).`));
+    else if (!progress.hasBadge('atomic-ace'))
+      html = goalHtml(next, tr(`Take the quiz to earn ${badgeName('atomic-ace')}.`, `Faites le quiz pour gagner le badge ${badgeName('atomic-ace')}.`));
+    else
+      html = goalHtml(
+        tr('Done', 'Terminé'),
+        tr(
+          'All three atom badges earned. Press Esc to go back to the island.',
+          'Les trois badges de l’atome sont gagnés. Appuyez sur Échap pour revenir à l’île.',
+        ),
+      );
     ctx.panel.setGoal(html);
   }
 
   function renderBuilds() {
     if (!buildsEl) return;
-    buildsEl.innerHTML = '<p class="muted small">Use the counters in Build. A challenge completes as soon as your atom matches.</p>';
+    buildsEl.innerHTML = `<p class="muted small">${tr(
+      'Use the counters in Build. A challenge completes as soon as your atom matches.',
+      'Utilisez les compteurs de l’onglet Construire. Un défi est réussi dès que votre atome correspond.',
+    )}</p>`;
     BUILDS.forEach((b, i) => {
       const done = progress.isDone(`atom:${b.id}`);
       const c = el(
         'div',
         { class: `challenge ${done ? 'done' : ''}` },
-        `<div class="num">${done ? '✓' : i + 1}</div><div><h4>${b.title}</h4><p>${b.text}</p>${done ? `<div class="feedback ok"><strong>Done.</strong> ${b.done}</div>` : ''}</div>`,
+        `<div class="num">${done ? '✓' : i + 1}</div><div><h4>${b.title}</h4><p>${b.text}</p>${done ? `<div class="feedback ok"><strong>${tr('Done.', 'Réussi.')}</strong> ${b.done}</div>` : ''}</div>`,
       );
       if (!done) {
-        const hint = el('button', { class: 'btn btn-sm', type: 'button' }, 'Show me how many');
+        const hint = el('button', { class: 'btn btn-sm', type: 'button' }, tr('Show me how many', 'Montrez-moi combien'));
         hint.addEventListener('click', () => {
-          hint.replaceWith(el('p', { class: 'small muted' }, `${b.p} protons, ${b.n} neutrons, ${b.e} electrons. Now build it.`));
+          const parts = [
+            count(b.p, 'proton', 'protons', 'proton', 'protons'),
+            count(b.n, 'neutron', 'neutrons', 'neutron', 'neutrons'),
+            count(b.e, 'electron', 'electrons', 'électron', 'électrons'),
+          ].join(', ');
+          hint.replaceWith(el('p', { class: 'small muted' }, tr(`${parts}. Now build it.`, `${parts}. À vous de le construire.`)));
         });
         c.children[1].appendChild(hint);
       }
@@ -374,7 +461,7 @@ export default function createAtom(ctx: SceneContext): ScienceScene {
   ctx.panel.open([
     {
       id: 'build',
-      label: 'Build',
+      label: tr('Build', 'Construire'),
       count: () => `${Math.min(progress.countFound('atom:el:'), ATOM_ELEMENTS_NEEDED)}/${ATOM_ELEMENTS_NEEDED}`,
       build: (body) => {
         const wrap = el('div', { class: 'el-wrap' });
@@ -383,17 +470,17 @@ export default function createAtom(ctx: SceneContext): ScienceScene {
         wrap.append(tileEl, readEl);
         body.appendChild(wrap);
         const counters = el('div', { class: 'counters' });
-        const rows: ['p' | 'n' | 'e', string, string, string][] = [
-          ['p', 'Protons', 'Decide the element (Z). Key P', '#fbb61b'],
-          ['n', 'Neutrons', 'Change the isotope. Key N', '#c9cce0'],
-          ['e', 'Electrons', 'Change the charge. Key E', '#7fe6ea'],
+        const rows: ['p' | 'n' | 'e', string, string, string, string][] = [
+          ['p', tr('Protons', 'Protons'), 'proton', tr('Decide the element (Z). Key P', 'Déterminent l’élément (Z). Touche P'), '#fbb61b'],
+          ['n', tr('Neutrons', 'Neutrons'), 'neutron', tr('Change the isotope. Key N', 'Changent l’isotope. Touche N'), '#c9cce0'],
+          ['e', tr('Electrons', 'Électrons'), tr('electron', 'électron'), tr('Change the charge. Key E', 'Changent la charge. Touche E'), '#7fe6ea'],
         ];
-        rows.forEach(([k, name, sub, color]) => {
+        rows.forEach(([k, name, one, sub, color]) => {
           const row = el('div', { class: 'counter' });
           row.innerHTML = `<span class="dot" style="background:${color}"></span><div><b>${name}</b><small>${sub}</small></div>`;
-          const minus = el('button', { type: 'button', 'aria-label': `Remove one ${name.toLowerCase().slice(0, -1)}` }, '−');
+          const minus = el('button', { type: 'button', 'data-act': `${k}-`, 'aria-label': tr(`Remove one ${one}`, `Retirer un ${one}`) }, '−');
           const out = el('output', { 'aria-label': name }) as HTMLOutputElement;
-          const plus = el('button', { type: 'button', 'aria-label': `Add one ${name.toLowerCase().slice(0, -1)}` }, '+');
+          const plus = el('button', { type: 'button', 'data-act': `${k}+`, 'aria-label': tr(`Add one ${one}`, `Ajouter un ${one}`) }, '+');
           minus.addEventListener('click', () => adjust(k, -1));
           plus.addEventListener('click', () => adjust(k, 1));
           row.append(minus, out, plus);
@@ -407,8 +494,8 @@ export default function createAtom(ctx: SceneContext): ScienceScene {
         const tools = el('div', { class: 'row', style: 'margin:10px 0' });
         const seg = el(
           'div',
-          { class: 'seg', role: 'group', 'aria-label': 'Electron model' },
-          '<button type="button" aria-pressed="true" data-v="shells">Shell model</button><button type="button" aria-pressed="false" data-v="cloud">Electron cloud</button>',
+          { class: 'seg', role: 'group', 'aria-label': tr('Electron model', 'Modèle des électrons') },
+          `<button type="button" aria-pressed="true" data-v="shells">${tr('Shell model', 'Modèle en couches')}</button><button type="button" aria-pressed="false" data-v="cloud">${tr('Electron cloud', 'Nuage électronique')}</button>`,
         );
         seg.querySelectorAll('button').forEach((b) =>
           b.addEventListener('click', () => {
@@ -417,21 +504,28 @@ export default function createAtom(ctx: SceneContext): ScienceScene {
             placeElectrons();
             if (model === 'cloud') buildCloud();
             else cloud.visible = false;
-            announce(model === 'cloud' ? 'Electron cloud: where electrons are likely to be found.' : 'Shell model.');
+            announce(
+              model === 'cloud'
+                ? tr('Electron cloud: where electrons are likely to be found.', 'Nuage électronique : là où l’on a des chances de trouver les électrons.')
+                : tr('Shell model.', 'Modèle en couches.'),
+            );
           }),
         );
-        const reset = el('button', { class: 'btn btn-sm', type: 'button' }, `${ICON.reset} Empty`);
+        const reset = el('button', { class: 'btn btn-sm', type: 'button' }, `${ICON.reset} ${tr('Empty', 'Vider')}`);
         reset.addEventListener('click', () => setState(0, 0, 0));
         tools.append(seg, reset);
         body.appendChild(tools);
-        body.appendChild(el('p', { class: 'small muted', style: 'margin:12px 0 0' }, 'Elements you have built (stable and neutral):'));
+        body.appendChild(el('p', { class: 'small muted', style: 'margin:12px 0 0' }, tr('Elements you have built (stable and neutral):', 'Éléments que vous avez construits (stables et neutres) :')));
         ptEl = el('div', { class: 'ptable' });
         body.appendChild(ptEl);
         body.appendChild(
           el(
             'div',
             { class: 'note' },
-            '<b class="ui">A model, not a photo.</b> Real electrons are not tiny planets on rings: they form fuzzy clouds (orbitals). The shell picture still counts them correctly: 2, then 8, then 8. And the nucleus is drawn far too big: it is 10,000 to 100,000 times smaller than the atom, like a pea in the middle of a stadium, yet holds over 99.9% of the mass.',
+            tr(
+              '<b class="ui">A model, not a photo.</b> Real electrons are not tiny planets on rings: they form fuzzy clouds (orbitals). The shell picture still counts them correctly: 2, then 8, then 8. And the nucleus is drawn far too big: it is 10,000 to 100,000 times smaller than the atom, like a pea in the middle of a stadium, yet holds over 99.9% of the mass.',
+              '<b class="ui">Un modèle, pas une photo.</b> Les vrais électrons ne sont pas de petites planètes sur des anneaux : ils forment des nuages flous (les orbitales). Le modèle en couches les compte quand même correctement : 2, puis 8, puis 8. Et le noyau est dessiné bien trop gros : il est 10 000 à 100 000 fois plus petit que l’atome, comme un petit pois au milieu d’un stade, et contient pourtant plus de 99,9 % de la masse.',
+            ),
           ),
         );
         render();
@@ -439,7 +533,7 @@ export default function createAtom(ctx: SceneContext): ScienceScene {
     },
     {
       id: 'challenges',
-      label: 'Challenges',
+      label: tr('Challenges', 'Défis'),
       count: () => `${buildsDone()}/${BUILDS.length}`,
       build: (body) => {
         buildsEl = body;
@@ -448,7 +542,7 @@ export default function createAtom(ctx: SceneContext): ScienceScene {
     },
     {
       id: 'quiz',
-      label: 'Quiz',
+      label: tr('Quiz', 'Quiz'),
       count: () => (progress.hasBadge('atomic-ace') ? '✓' : ''),
       build: (body) =>
         mountQuiz(body, 'atom', QUIZ, () => {
@@ -478,7 +572,7 @@ export default function createAtom(ctx: SceneContext): ScienceScene {
     show(nucLabel, tmp.set(0, r, 0).clone(), A() > 0);
     const sh = shells(e);
     shellLabels.forEach((lbl, i) => {
-      lbl.textContent = `Shell ${i + 1}: ${sh[i] ?? 0}/${SHELL_CAP[i]}`;
+      lbl.textContent = `${SHELL_NAMES[i]} ${sh[i] ?? 0}/${SHELL_CAP[i]}`;
       show(lbl, new THREE.Vector3(SHELL_R[i] * 0.707, SHELL_R[i] * 0.707 + 0.2, 0), model === 'shells' && i < sh.length);
     });
   }
