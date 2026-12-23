@@ -1,4 +1,5 @@
 /** Small deterministic helpers: seeded random numbers, value noise and maths. */
+import { numberLocale } from './i18n';
 
 export function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
@@ -70,6 +71,7 @@ export function shuffle<T>(arr: T[], rnd: () => number = Math.random): T[] {
   return a;
 }
 
+/** A number written the way the current language writes it (9.8 in English, 9,8 in French). */
 export function fmt(n: number, digits = 0): string {
-  return n.toLocaleString('en-US', { maximumFractionDigits: digits, minimumFractionDigits: digits });
+  return n.toLocaleString(numberLocale, { maximumFractionDigits: digits, minimumFractionDigits: digits });
 }
